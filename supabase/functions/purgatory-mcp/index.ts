@@ -111,10 +111,10 @@ Deno.serve(
             const problems = records(state.data.problems)
             const contests = records(state.data.contests)
             const workouts = records(state.data.workouts)
+            const indiaDateParts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(({ type, value }) => [type, value]))
+            const today = `${indiaDateParts.year}-${indiaDateParts.month}-${indiaDateParts.day}`
             const upcomingExams = subjects
               .map((subject) => ({ subject: subject.name, date: subject.exam }))
-              const indiaDateParts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(({ type, value }) => [type, value]))
-            const today = `${indiaDateParts.year}-${indiaDateParts.month}-${indiaDateParts.day}`
               .filter((exam) => typeof exam.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(exam.date) && exam.date >= today)
               .sort((a, b) => String(a.date).localeCompare(String(b.date)))
               .slice(0, 10)
