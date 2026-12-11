@@ -232,7 +232,7 @@ h1{font:900 clamp(42px,5vw,72px) 'Bebas Neue',Impact,sans-serif;letter-spacing:1
 .comic-panel .btn.primary{background:#d91e3c;border-color:#fff}
 .comic-panel .pill{color:#ff9eae;border-color:#d83a56}
 #todayTasks{min-height:95px}
-#calendarFrame{width:100%;max-width:100%}
+
 #spotifyFrame{width:100%;max-width:100%}
 .panel-news .comic-panel-inner{padding:22px 26px}
 .page:not(#overview){position:relative}
@@ -555,13 +555,16 @@ h1{font:900 clamp(42px,5vw,72px) 'Bebas Neue',Impact,sans-serif;letter-spacing:1
         <div class="comic-kicker">04 / TIME & COMMITMENTS</div>
         <div class="comic-panel-heading"><h2>CALENDAR</h2><a class="comic-link" href="https://calendar.google.com/calendar/u/0/r/month" target="_blank" rel="noopener">OPEN GOOGLE CALENDAR ↗</a></div>
         <h3>YOUR SCHEDULE</h3>
-        <p class="note">Private Google Calendar embed · visible only to accounts with calendar permission.</p>
+        <p class="note">Connect Google Calendar to view your private schedule here. Google sign-in opens securely outside the embedded calendar frame.</p>
         <div id="calendarSetup">
-          <p class="note">Paste the private calendar embed URL from Google Calendar → Settings → your calendar → Integrate calendar. Do not make your calendar public.</p>
-          <label>PRIVATE CALENDAR EMBED URL<input id="calendarEmbedInput" class="field" type="url" placeholder="https://calendar.google.com/calendar/embed?src=…"></label>
-          <div class="row" style="margin-top:10px"><button class="btn primary" id="saveCalendarEmbed">SAVE CALENDAR VIEW</button><button class="btn" id="clearCalendarEmbed">CLEAR</button></div>
+          <button type="button" class="btn primary" id="calendarConnect">CONNECT GOOGLE CALENDAR</button>
+          <p class="note" id="calendarViewSetupStatus" aria-live="polite">Connect your Google account to load this month’s events.</p>
         </div>
-        <div id="calendarFrameWrap" style="display:none;margin-top:14px"><div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn" id="editCalendarEmbed">CHANGE EMBED</button></div><iframe id="calendarFrame" title="Private Google Calendar month view" style="width:100%;height:350px;border:1px solid var(--line);background:#fff" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+        <div id="calendarView" style="display:none;margin-top:14px">
+          <div class="row" style="justify-content:space-between;margin-bottom:10px"><button type="button" class="btn" id="calendarPrevMonth" aria-label="Previous month">←</button><strong id="calendarMonthLabel"></strong><div class="row"><button type="button" class="btn" id="calendarNextMonth" aria-label="Next month">→</button><button type="button" class="btn" id="calendarRefresh">REFRESH</button></div></div>
+          <div id="calendarMonthGrid" class="calendar-month-grid" aria-live="polite"></div>
+          <p class="note" id="calendarViewStatus" aria-live="polite"></p>
+        </div>
       </div>
     </article>
   </div>
@@ -696,18 +699,51 @@ async function syncCalendarEvents(token){
  localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();
  setCalendarStatus('Sync finished: '+created+' created, '+updated+' updated, '+deleted+' deleted, '+failed+' failed. '+(failed?'Check authorization and try Sync Again.':'Calendar is up to date.'));
 }
-function requestGoogleCalendarAccess(){
- const clientId=String($('calendarClientId').value||'').trim();if(!clientId){setCalendarStatus('Enter your Google OAuth Client ID first.');return}
+let calendarMonthCursor=new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),1));
+function requestGoogleCalendarAccess(forCalendarView=false){
+ const clientId=String($('calendarClientId').value||'').trim();
+ if(!clientId){const message='Add your Google OAuth Client ID under Academics → Google Calendar Sync, then connect.';setCalendarStatus('Enter your Google OAuth Client ID first.');$('calendarViewSetupStatus').textContent=message;return}
  localStorage.setItem('purgatoryGoogleClientId',clientId);
- if(!window.google?.accounts?.oauth2){setCalendarStatus('Google authorization library is still loading. Refresh and try again.');return}
- calendarTokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/calendar.events',callback:async response=>{
-  if(response.error||!response.access_token){setCalendarStatus('Google authorization failed: '+(response.error_description||response.error||'No access token returned'));return}
-  calendarAccessToken=response.access_token;await syncCalendarEvents(calendarAccessToken);
- },error_callback:error=>setCalendarStatus('Google authorization error: '+(error?.message||error?.type||'Please try again.'))});
+ if(!window.google?.accounts?.oauth2){setCalendarStatus('Google authorization library is still loading. Refresh and try again.');$('calendarViewSetupStatus').textContent='Google sign-in is loading. Refresh and try again.';return}
+ calendarTokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',callback:async response=>{
+  if(response.error||!response.access_token){const message='Google authorization failed: '+(response.error_description||response.error||'No access token returned');setCalendarStatus(message);$('calendarViewStatus').textContent=message;return}
+  calendarAccessToken=response.access_token;
+  if(forCalendarView)await loadCalendarMonth(calendarAccessToken);
+  await syncCalendarEvents(calendarAccessToken);
+ },error_callback:error=>{const message='Google authorization error: '+(error?.message||error?.type||'Please try again.');setCalendarStatus(message);$('calendarViewSetupStatus').textContent=message}});
  calendarTokenClient.requestAccessToken();
 }
+$('calendarConnect').onclick=()=>calendarAccessToken?loadCalendarMonth(calendarAccessToken):requestGoogleCalendarAccess(true);
 $('connectGoogleCalendar').onclick=requestGoogleCalendarAccess;
 $('syncGoogleCalendar').onclick=()=>{if(!calendarAccessToken){requestGoogleCalendarAccess();return}syncCalendarEvents(calendarAccessToken)};
+function calendarEscape(value){return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
+async function loadCalendarMonth(token){
+ const view=$('calendarView'),setup=$('calendarSetup'),status=$('calendarViewStatus'),grid=$('calendarMonthGrid');
+ if(!token){status.textContent='Connect your Google account to load this month’s events.';return}
+ setup.style.display='none';view.style.display='block';status.textContent='Loading calendar…';grid.innerHTML='';
+ const year=calendarMonthCursor.getUTCFullYear(),month=calendarMonthCursor.getUTCMonth(),start=new Date(Date.UTC(year,month,1)),end=new Date(Date.UTC(year,month+1,1));
+ $('calendarMonthLabel').textContent=start.toLocaleDateString(undefined,{month:'long',year:'numeric',timeZone:'UTC'});
+ try{
+  const params=new URLSearchParams({timeMin:start.toISOString(),timeMax:end.toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'2500'});
+  const response=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+params,{headers:{Authorization:'Bearer '+token}});
+  if(!response.ok){let detail='';try{detail=(await response.json()).error?.message||''}catch{}throw new Error(detail||'Google Calendar returned '+response.status)}
+  const events=(await response.json()).items||[],byDate={};
+  for(const event of events){const date=(event.start?.date||event.start?.dateTime||'').slice(0,10);if(date)(byDate[date]??=[]).push(event)}
+  const offset=(start.getUTCDay()+6)%7,days=new Date(Date.UTC(year,month+1,0)).getUTCDate(),cells=Math.ceil((offset+days)/7)*7,weekdays=['MON','TUE','WED','THU','FRI','SAT','SUN'];
+  let markup=weekdays.map(day=>'<div class="calendar-weekday">'+day+'</div>').join('');
+  for(let cell=0;cell<cells;cell++){const day=cell-offset+1;if(day<1||day>days){markup+='<div class="calendar-day calendar-day-empty" aria-hidden="true"></div>';continue}
+   const date=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),items=byDate[date]||[];
+   markup+='<div class="calendar-day"><span class="calendar-day-number">'+day+'</span>'+items.slice(0,3).map(event=>'<div class="calendar-event" title="'+calendarEscape(event.summary||'Untitled event')+'">'+calendarEscape(event.summary||'Untitled event')+'</div>').join('')+(items.length>3?'<div class="calendar-more">+'+(items.length-3)+' more</div>':'')+'</div>';
+  }
+  grid.innerHTML=markup;status.textContent=events.length+' event'+(events.length===1?'':'s')+' loaded.';
+ }catch(error){status.textContent='Could not load calendar: '+error.message+'. Check Google access and try Refresh.'}
+}
+function initCalendarView(){
+ localStorage.removeItem('purgatoryCalendarEmbedUrl');
+ const changeMonth=amount=>{calendarMonthCursor=new Date(Date.UTC(calendarMonthCursor.getUTCFullYear(),calendarMonthCursor.getUTCMonth()+amount,1));if(calendarAccessToken)loadCalendarMonth(calendarAccessToken)};
+ $('calendarPrevMonth').onclick=()=>changeMonth(-1);$('calendarNextMonth').onclick=()=>changeMonth(1);
+ $('calendarRefresh').onclick=()=>calendarAccessToken?loadCalendarMonth(calendarAccessToken):requestGoogleCalendarAccess(true);
+}
 $('addTask').onclick=()=>{let n=$('taskName').value.trim();if(!n)return;db.tasks.push({id:crypto.randomUUID(),name:n,subjectId:$('taskSubject').value,date:$('taskDate').value||today,level:$('taskLevel').value==='ceiling'?'ceiling':'floor',done:false});$('taskName').value='';save()};
 let overviewTaskEditingId=null;
 function renderOverviewTaskManager(){
@@ -893,11 +929,10 @@ function newsDate(value){const d=new Date(value);return Number.isNaN(d.getTime()
 async function loadGameNews(){const host=$('gameNewsList'),status=$('gameNewsStatus');status.textContent='Refreshing developer intelligence…';host.innerHTML='<div class="empty">Fetching developer news across software, AI, security, systems and game development…</div>';$('refreshGameNews').disabled=true;try{const results=await Promise.allSettled(gameNewsFeeds.map(async feed=>{const endpoint='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed.url);const response=await fetch(endpoint,{cache:'no-store'});if(!response.ok)throw new Error(feed.name+' feed request failed');const data=await response.json();if(data.status!=='ok'||!Array.isArray(data.items))throw new Error(feed.name+' feed returned no stories');return data.items.slice(0,4).map(item=>({source:feed.name,category:feed.category,title:newsText(item.title),description:newsText(item.description||item.contentSnippet||'').slice(0,220),link:item.link,date:item.pubDate}))}));const seen=new Set();const articles=results.flatMap(r=>r.status==='fulfilled'?r.value:[]).filter(x=>{if(!x.title||!/^https:\/\//i.test(x.link)||seen.has(x.link))return false;seen.add(x.link);return true}).sort((a,b)=>(new Date(b.date).getTime()||0)-(new Date(a.date).getTime()||0)).slice(0,12);if(!articles.length)throw new Error('No feeds responded. You can still open the publisher websites directly.');host.innerHTML=articles.map(item=>'<article style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="mono" style="color:var(--red2)">'+esc(item.category)+' · '+esc(item.source.toUpperCase())+'</span><span class="mono">'+esc(newsDate(item.date))+'</span></div><a href="'+esc(item.link)+'" target="_blank" rel="noopener noreferrer" style="display:block;color:var(--text);font-weight:700;text-decoration:none;margin:7px 0">'+esc(item.title)+' ↗</a>'+(item.description?'<p class="note" style="margin:0">'+esc(item.description)+'</p>':'')+'</article>').join('');const count=results.filter(r=>r.status==='fulfilled').length;status.textContent='Updated '+new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})+' · '+count+'/'+gameNewsFeeds.length+' sources responding · '+articles.length+' stories'}catch(error){host.innerHTML='<div class="empty">Could not load the live feed right now. Try refreshing, or visit a publisher directly below.</div>';status.textContent=error.message||'News feed unavailable'}finally{$('refreshGameNews').disabled=false}}
 $('refreshGameNews').onclick=loadGameNews;
 
-function loadCalendarEmbed(){const url=localStorage.getItem('purgatoryCalendarEmbedUrl')||'';$('calendarEmbedInput').value=url;$('calendarSetup').style.display=url?'none':'block';$('calendarFrameWrap').style.display=url?'block':'none';if(url)$('calendarFrame').src=url}
-function validCalendarEmbed(raw){let value=raw.trim();const match=value.match(/src=["']([^"']+)["']/i);if(match)value=match[1];try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='calendar.google.com'&&u.pathname.includes('/calendar/embed')?u.href:null}catch{return null}}
-$('saveCalendarEmbed').onclick=()=>{const url=validCalendarEmbed($('calendarEmbedInput').value);if(!url)return alert('Paste the Google Calendar embed URL (the calendar.google.com/calendar/embed… URL).');localStorage.setItem('purgatoryCalendarEmbedUrl',url);loadCalendarEmbed()};
-$('clearCalendarEmbed').onclick=()=>{localStorage.removeItem('purgatoryCalendarEmbedUrl');$('calendarEmbedInput').value='';loadCalendarEmbed()};
-$('editCalendarEmbed').onclick=()=>{$('calendarSetup').style.display='block';$('calendarFrameWrap').style.display='none'};
+const calendarGridStyle=document.createElement('style');
+calendarGridStyle.textContent='.calendar-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}.calendar-weekday{padding:6px 2px;text-align:center;font:9px "DM Mono";color:var(--muted);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.calendar-day{min-height:82px;padding:5px 4px;overflow:hidden;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.calendar-day-empty{background:#ffffff05}.calendar-day-number{display:block;margin-bottom:4px;font:10px "DM Mono";color:var(--muted)}.calendar-event{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:2px 0;padding:2px 3px;border-left:2px solid var(--red2);background:#4a202b;color:#f6dce2;font-size:9px}.calendar-more{font:9px "DM Mono";color:var(--muted)}@media(max-width:700px){.calendar-day{min-height:62px;padding:3px 2px}.calendar-weekday{font-size:8px}.calendar-event{font-size:8px;padding:1px}}';
+document.head.append(calendarGridStyle);
+
 function spotifyEmbedUrl(raw){try{const u=new URL(raw.trim());if(u.protocol!=='https:'||u.hostname!=='open.spotify.com')return null;const parts=u.pathname.split('/').filter(Boolean);if(parts[0]==='intl-en'||parts[0]==='intl-de'||parts[0]==='intl-es'||parts[0]==='intl-fr')parts.shift();if(parts[0]==='embed')parts.shift();const type=parts[0],id=parts[1];if(!['track','album','playlist','artist','episode','show'].includes(type)||!id||!/^[A-Za-z0-9]+$/.test(id))return null;return 'https://open.spotify.com/embed/'+type+'/'+id}catch{return null}}
 function loadSpotifyEmbed(){const url=localStorage.getItem('purgatorySpotifyEmbedUrl')||'';$('spotifyUrlInput').value=url;$('spotifySetup').style.display=url?'none':'block';$('spotifyPlayerWrap').style.display=url?'block':'none';if(url)$('spotifyFrame').src=url}
 $('saveSpotifyUrl').onclick=()=>{const url=spotifyEmbedUrl($('spotifyUrlInput').value);if(!url)return alert('Paste a valid Spotify share link for a track, album, playlist, artist, show, or episode.');localStorage.setItem('purgatorySpotifyEmbedUrl',url);loadSpotifyEmbed()};
@@ -995,7 +1030,7 @@ $('cloudResolveLocal').onclick=async()=>{if(!confirm('Keep this browser copy and
 $('cloudResolveRemote').onclick=async()=>{if(!confirm('Replace this browser copy with the latest cloud copy?'))return;try{const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudApplyingRemote=false;cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('CLOUD COPY RESTORED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now following the latest cloud copy.';setCloudButtons();await activateRealtime()}catch(e){cloudApplyingRemote=false;cloudSyncPaused=true;cloudStatus('Could not restore cloud copy: '+e.message)}};
 connectCloud().catch(error=>{cloudAuthStatus('CONNECTION ERROR');cloudStatus('Could not initialise cloud connection: '+error.message);console.error(error)});
 
-renderAll();loadCalendarEmbed();loadSpotifyEmbed();initResources();loadGameNews();
+renderAll();initCalendarView();loadSpotifyEmbed();initResources();loadGameNews();
 </script>
 <style id="purgatory-cloud-sync-style">#cloudSyncCard{min-width:0}#cloudSyncCard .form{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}#cloudSyncCard .row{flex-wrap:wrap}@media(max-width:620px){#cloudSyncCard .form{grid-template-columns:1fr}#cloudSyncCard .form .row{align-items:center}}</style>
 <style id="purgatory-image-backgrounds-final">
