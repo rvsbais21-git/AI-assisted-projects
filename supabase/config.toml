@@ -8,3 +8,4 @@ verify_jwt = false
 [functions.google-health]
 # OAuth callback is public; the function validates signed state and authenticates all non-callback actions itself.
 verify_jwt = false
+\n[functions.google-calendar]\n# The OAuth callback is public; the function validates signed callback state and authenticates all POST actions itself.\nverify_jwt = false\n
