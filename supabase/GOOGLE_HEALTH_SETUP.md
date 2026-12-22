@@ -6,16 +6,20 @@ Read-only Google Health import for steps, distance, weight, daily resting heart 
 Sign in to the Google Health mobile app with the personal Google Account whose data you want to share. Workspace accounts cannot create a Google Health profile.
 
 ## Google Cloud
-1. Create a development Google Cloud project and enable Google Health API.
-2. Create an OAuth 2.0 Web application client.
-3. Set this exact authorized redirect URI: https://dfqbdopeprehdkxurqgp.supabase.co/functions/v1/google-health
-4. Set OAuth audience to External / Testing and add your Google Account as a test user.
+1. Create a **development** Google Cloud project and enable Google Health API.
+2. Create an OAuth 2.0 Web application client using Google's Google Health setup flow. The setup flow asks for `https://www.google.com` as an authorized redirect URI; keep it.
+3. In the OAuth client settings, add this **additional** authorized redirect URI for PURGATORY's server-side callback:
+   `https://dfqbdopeprehdkxurqgp.supabase.co/functions/v1/google-health`
+   It must match `GOOGLE_HEALTH_REDIRECT_URI` exactly, including scheme and path.
+4. Set OAuth audience to **External / Testing** and add the personal Google Account linked to Google Health as a test user. Do not use an Internal / Workspace-only audience.
 5. Add these read-only scopes under Data Access:
-   - https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly
-   - https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly
-   - https://www.googleapis.com/auth/googlehealth.sleep.readonly
+   - `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly`
+   - `https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly`
+   - `https://www.googleapis.com/auth/googlehealth.sleep.readonly`
 
-Google's testing-mode refresh tokens expire after seven days. Google Health scopes are restricted and production use is subject to Google's verification and security requirements. Review https://developers.google.com/health/setup and https://developers.google.com/health/scopes.
+Google permits granular consent. PURGATORY syncs only categories covered by granted scopes and displays which categories were skipped. To grant missing categories later, reconnect and consent to the additional scopes.
+
+**Testing-mode limitation:** Google refresh tokens expire after 7 days while the OAuth consent screen remains in Testing. You will need to reconnect after expiry. Google says published-mode refresh tokens generally remain valid unless revoked or unused for a prolonged period. Use a separate development Google Cloud project for testing. Review https://developers.google.com/health/setup, https://developers.google.com/health/scopes, and https://developers.google.com/health/reference/rest/v4/users.dataTypes.dataPoints/reconcile.
 
 ## Supabase
 Run supabase/google-health.sql in the Supabase SQL editor. Deploy:
