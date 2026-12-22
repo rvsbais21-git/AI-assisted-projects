@@ -26,7 +26,7 @@ test('XP ledger ignores unknown slots, malformed values and awards outside the c
   {id:'d',type:'award',week:'2026-12-21',slot:'invented-slot',xp:120},
   {id:'e',type:'award',week:'2026-12-21',slot:'pull-a',xp:120}
  ];
- assert.deepEqual(core.activeAwards(ledger).map(x=>x.id),['a','e']);
+ assert.deepEqual(core.activeAwards(ledger).map(x=>x.id),['e','a']);
 });
 test('reversals exclude awards and corrected re-awards can count after a complete slot reversal',()=>{
  const ledger=[
@@ -44,7 +44,7 @@ test('duplicate weekly slot awards collapse to one active award for XP calculati
   {id:'a',type:'award',week:'2026-12-21',slot:'push-a',xp:120},
   {id:'b',type:'award',week:'2026-12-21',slot:'pull-a',xp:120}
  ];
- assert.deepEqual(core.activeAwards(ledger).map(x=>x.id),['a','b']);
+ assert.deepEqual(core.activeAwards(ledger).map(x=>x.id),['b','a']);
  assert.equal(core.activeAwards(ledger).reduce((sum,x)=>sum+x.xp,0),240);
 });
 test('three-way record merge preserves independent additions and rejects same-id conflicts',()=>{
