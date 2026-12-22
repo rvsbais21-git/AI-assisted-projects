@@ -6,7 +6,7 @@ on:
       - "index.html"
       - "fitness-core.js"
       - "tests/**"
-      - "supabase/functions/google-health/**"
+      - "supabase/functions/google-health/**"\n      - "supabase/functions/google-calendar/**"
       - "supabase/google-health.sql"
       - ".github/workflows/google-health-check.yml"
   push:
