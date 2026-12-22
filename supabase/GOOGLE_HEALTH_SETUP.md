@@ -33,12 +33,11 @@ Set Edge Function secrets:
 - GOOGLE_HEALTH_STATE_SECRET (different long random secret)
 - GOOGLE_HEALTH_FRONTEND_URL=https://rvsbais21-git.github.io/AI-assisted-projects/
 - FRONTEND_ORIGIN=https://rvsbais21-git.github.io
-- SUPABASE_ANON_KEY (the project's publishable/anon key)
 
-Supabase injects SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY into Edge Functions. Never place either service-role credentials or Google client secrets in the frontend or GitHub.
+Supabase injects `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` into Edge Functions. Do not try to create secrets with the reserved `SUPABASE_` prefix. Never place service-role credentials or Google client secrets in the frontend or GitHub.
 
 Example:
-supabase secrets set GOOGLE_HEALTH_CLIENT_ID=... GOOGLE_HEALTH_CLIENT_SECRET=... GOOGLE_HEALTH_REDIRECT_URI=... GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY=... GOOGLE_HEALTH_STATE_SECRET=... GOOGLE_HEALTH_FRONTEND_URL=... FRONTEND_ORIGIN=... SUPABASE_ANON_KEY=...
+supabase secrets set GOOGLE_HEALTH_CLIENT_ID=... GOOGLE_HEALTH_CLIENT_SECRET=... GOOGLE_HEALTH_REDIRECT_URI=... GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY=... GOOGLE_HEALTH_STATE_SECRET=... GOOGLE_HEALTH_FRONTEND_URL=... FRONTEND_ORIGIN=...
 
 ## Privacy and policy readiness
 
