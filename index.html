@@ -1065,6 +1065,15 @@ $('fitDailySave').onclick=()=>{
  $('fitLinkStatus').textContent='Daily health fields merged without replacing existing measurements.';
 };
 
+async function scrubGoogleHealthFromSyncMarker(){
+ const marker=readCloudSyncMarker();
+ const existing=marker?.snapshot?.fitness?.googleHealth;
+ if(!existing)return;
+ const snapshot=JSON.parse(JSON.stringify(marker.snapshot));
+ delete snapshot.fitness.googleHealth;
+ const fingerprint=await cloudFingerprint(snapshot);
+ localStorage.setItem(CLOUD_SYNC_MARKER,JSON.stringify({...marker,snapshot,fingerprint}));
+}
 async function googleHealthRequest(action,extra={}){
  if(!cloudClient)throw new Error('PURGATORY cloud authentication is not initialised.');
  const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
@@ -1076,6 +1085,7 @@ async function googleHealthRequest(action,extra={}){
  });
  const result=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(result.error||'Google Health request failed ('+response.status+').');
+ if(action==='storeLocalData'||action==='deleteData')await scrubGoogleHealthFromSyncMarker();
  return result;
 }
 function renderGoogleHealth(){
