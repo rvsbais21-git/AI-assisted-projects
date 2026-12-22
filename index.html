@@ -1475,6 +1475,8 @@ $('cloudUseRemote').onclick=async()=>{
   const remote=await getCloudState();if(!remote)throw new Error('No cloud dataset found.');
   cloudSyncEnabled=false;cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudApplyingRemote=false;
   await googleHealthStatus();if(hasLegacyGoogleHealthData())throw new Error('Legacy health data could not be secured; the cloud copy remains untouched.');
+  const cleaned=JSON.parse(JSON.stringify(db));
+  if(await cloudFingerprint(cleaned)!==await cloudFingerprint(remote.data)){const write=await saveCloudState(cloudVersion,cleaned);if(!write?.saved)throw new Error('Health records were secured, but the cleaned cloud copy changed. Retry the restore.');cloudVersion=Number(write.version)||cloudVersion}
   cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);
   cloudStatus('CLOUD COPY LOADED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser now follows the cloud dataset.';setCloudButtons();await activateRealtime();
  }catch(error){cloudApplyingRemote=false;cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('Could not load cloud data: '+error.message)}
@@ -1496,6 +1498,8 @@ $('cloudResolveRemote').onclick=async()=>{
   const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');
   cloudSyncEnabled=false;cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudApplyingRemote=false;
   await googleHealthStatus();if(hasLegacyGoogleHealthData())throw new Error('Legacy health data could not be moved to the encrypted vault.');
+  const cleaned=JSON.parse(JSON.stringify(db));
+  if(await cloudFingerprint(cleaned)!==await cloudFingerprint(remote.data)){const write=await saveCloudState(cloudVersion,cleaned);if(!write?.saved)throw new Error('Health records were secured, but the cleaned cloud copy changed. Retry the restore.');cloudVersion=Number(write.version)||cloudVersion}
   cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);
   cloudStatus('CLOUD COPY RESTORED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now following the latest cloud copy.';setCloudButtons();await activateRealtime();
  }catch(error){cloudApplyingRemote=false;cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('Could not restore cloud copy: '+error.message)}
