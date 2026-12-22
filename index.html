@@ -960,7 +960,7 @@ function fitMigrateLegacy(){
   f.sessions.push(copy);knownSessions.add(session.id);
   if(copy.qualifies&&!copy.invalidated)eligibleLegacySessions.add(session.id);
  }
- for(const event of old.ledger){
+ for(const event of [...old.ledger].sort((a,b)=>(a?.type==='award'?0:1)-(b?.type==='award'?0:1))){
    if(!event||typeof event.id!=='string'||knownAwards.has(event.id)||!['award','reversal'].includes(event.type)||!Number.isFinite(Number(event.xp))||Number(event.xp)<0)continue;
    const normalized={...event,xp:Number(event.xp)};
    if(event.type==='award'){
@@ -970,7 +970,7 @@ function fitMigrateLegacy(){
     normalized.week=fitWeek(event.date);normalized.sourceSessionId=sourceId;
    }else{
     if(typeof event.awardId!=='string'||!event.awardId)continue;
-    const target=[...f.ledger,...old.ledger].find(x=>x&&x.type==='award'&&x.id===event.awardId);
+    const target=f.ledger.find(x=>x&&x.type==='award'&&x.id===event.awardId);
     if(!target)continue;
     normalized.week=FitnessCore.isValidPastDate(target.date,today)?fitWeek(target.date):target.week;
     normalized.slot=target.slot;normalized.sourceSessionId=target.sourceSessionId||target.sourceId||null;
