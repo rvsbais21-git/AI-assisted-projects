@@ -58,9 +58,8 @@
     const events=Array.isArray(ledger)?ledger:[];
     const validSlots=new Set(['push-a','pull-a','legs','upper-b','main-run']);
     const reversedIds=new Set(events.filter(x=>x&&x.type==='reversal'&&typeof x.awardId==='string').map(x=>x.awardId));
-    const reversedSlots=new Set(events.filter(x=>x&&x.type==='reversal'&&x.week&&x.slot).map(x=>String(x.week)+'|'+String(x.slot)));
     const groups=new Map();
-    for(const award of events.filter(x=>x&&x.type==='award'&&typeof x.id==='string'&&typeof x.week==='string'&&validSlots.has(x.slot)&&Number(x.xp)===120&&!reversedIds.has(x.id)&&!reversedSlots.has(String(x.week)+'|'+String(x.slot)))){
+    for(const award of events.filter(x=>x&&x.type==='award'&&typeof x.id==='string'&&typeof x.week==='string'&&validSlots.has(x.slot)&&Number(x.xp)===120&&!reversedIds.has(x.id))){
       const key=String(award.week)+'|'+String(award.slot),prior=groups.get(key);
       if(!prior||String(award.id)<String(prior.id))groups.set(key,award);
     }
