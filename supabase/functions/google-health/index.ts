@@ -39,7 +39,12 @@ async function database(path: string, init: RequestInit = {}) {
     },
   })
   const body = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(body?.message || 'Database operation failed (' + response.status + ')')
+  if (!response.ok) {
+    const error = new Error(body?.message || 'Database operation failed (' + response.status + ')') as Error & { status?: number; code?: string }
+    error.status = response.status
+    error.code = body?.code
+    throw error
+  }
   return body
 }
 
@@ -88,35 +93,96 @@ async function saveConnection(userId: string, values: Record<string, unknown>) {
     body: JSON.stringify({ user_id: userId, ...values }),
   })
 }
-async function healthDataFor(userId: string) {
+async function healthDataRecordFor(userId: string) {
   const rows = await database('purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId) + '&select=*')
-  const row = rows?.[0]
-  if (!row?.data_iv || !row?.data_ciphertext) return null
+  return rows?.[0] || null
+}
+async function decryptHealthDataRow(row: any) {
+  if (!row || row.deleted_at || !row.data_iv || !row.data_ciphertext) return null
   return await decrypt(row.data_iv, row.data_ciphertext, 'GOOGLE_HEALTH_DATA_ENCRYPTION_KEY')
 }
-async function storeHealthData(userId: string, value: Record<string, unknown>) {
+async function healthDataFor(userId: string) {
+  return await decryptHealthDataRow(await healthDataRecordFor(userId))
+}
+async function storeHealthData(userId: string, value: Record<string, unknown>, expectedUpdatedAt: string | null) {
   const serialized = JSON.stringify(value)
   if (serialized.length > 2_000_000) throw new Error('Imported health data exceeds the 2 MB storage limit. Delete older imported data or sync a smaller range.')
   const encrypted = await encrypt(value, 'GOOGLE_HEALTH_DATA_ENCRYPTION_KEY')
   const range = value.range as { from?: string; to?: string } | null | undefined
   const record = value as Record<string, any>
-  const result = await database('purgatory_google_health_data?on_conflict=user_id', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-    body: JSON.stringify({
-      user_id: userId,
-      data_iv: encrypted.iv,
-      data_ciphertext: encrypted.ciphertext,
-      synced_at: record.syncedAt || new Date().toISOString(),
-      date_from: range?.from || null,
-      date_to: range?.to || null,
-      updated_at: new Date().toISOString(),
-    }),
-  })
-  if (!result?.length) throw new Error('Encrypted health data could not be saved.')
+  const body = {
+    data_iv: encrypted.iv,
+    data_ciphertext: encrypted.ciphertext,
+    deleted_at: null,
+    synced_at: record.syncedAt || new Date().toISOString(),
+    date_from: range?.from || null,
+    date_to: range?.to || null,
+    updated_at: new Date().toISOString(),
+  }
+  let result: any[]
+  if (expectedUpdatedAt === null) {
+    try {
+      result = await database('purgatory_google_health_data', {
+        method: 'POST',
+        body: JSON.stringify({ user_id: userId, ...body }),
+      })
+    } catch (error) {
+      if ((error as any)?.status === 409 || (error as any)?.code === '23505') {
+        const conflict = new Error('Encrypted health data changed concurrently. The update was not applied; retry the sync.') as Error & { code?: string }
+        conflict.code = 'HEALTH_DATA_CONFLICT'
+        throw conflict
+      }
+      throw error
+    }
+  } else {
+    result = await database(
+      'purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId)
+      + '&updated_at=eq.' + encodeURIComponent(expectedUpdatedAt),
+      { method: 'PATCH', body: JSON.stringify(body) },
+    )
+  }
+  if (!Array.isArray(result) || result.length !== 1) {
+    const conflict = new Error('Encrypted health data changed concurrently. The update was not applied; retry the sync.') as Error & { code?: string }
+    conflict.code = 'HEALTH_DATA_CONFLICT'
+    throw conflict
+  }
 }
 async function deleteHealthData(userId: string) {
-  await database('purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' })
+  // Keep a tombstone instead of physically deleting the row. This prevents an
+  // in-flight sync from recreating health data after the user has deleted it.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const existing = await healthDataRecordFor(userId)
+    const now = new Date().toISOString()
+    const tombstone = {
+      data_iv: null,
+      data_ciphertext: null,
+      deleted_at: now,
+      synced_at: null,
+      date_from: null,
+      date_to: null,
+      updated_at: now,
+    }
+    let result: any[]
+    if (!existing) {
+      try {
+        result = await database('purgatory_google_health_data', {
+          method: 'POST',
+          body: JSON.stringify({ user_id: userId, ...tombstone }),
+        })
+      } catch (error) {
+        if ((error as any)?.status === 409 || (error as any)?.code === '23505') continue
+        throw error
+      }
+    } else {
+      result = await database(
+        'purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId)
+        + '&updated_at=eq.' + encodeURIComponent(existing.updated_at),
+        { method: 'PATCH', body: JSON.stringify(tombstone) },
+      )
+    }
+    if (Array.isArray(result) && result.length === 1) return
+  }
+  throw new Error('Could not commit the health-data deletion because another operation kept updating it. Retry deletion.')
 }
 
 async function hmacKey() {
