@@ -622,14 +622,16 @@ function addEx(name=''){let tr=document.createElement('tr');tr.innerHTML='<td><s
 renderExerciseLibrary();for(let i=0;i<3;i++)addEx();$('addEx').onclick=()=>addEx();
 $('newExercise').onclick=()=>{let name=prompt('Exercise name:');if(!name||!name.trim())return;name=name.trim();db.exerciseLibrary??=[...defaultExercises];if(!db.exerciseLibrary.some(x=>x.toLowerCase()===name.toLowerCase()))db.exerciseLibrary.push(name);addEx(name);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderExerciseLibrary()};
 $('saveWorkout').onclick=()=>{
- const date=$('wDate').value||today;
- if(!FitnessCore.isValidPastDate(date,today))return alert('Workout date must be valid and cannot be in the future.');
- const exercises=[...$('exRows').rows].map(r=>{
-  const raw=r.querySelector('.exreps').value.trim(),metric=r.querySelector('.exmetric').value,parts=raw.split('+').map(x=>x.trim()),valid=parts.length&&parts.every(x=>x!==''&&Number.isFinite(Number(x))&&Number(x)>=0);
-  if(raw&&!valid)throw new Error('Every set value must be a non-negative number, separated by +.');
-  return {name:r.querySelector('.exname').value.trim(),sets:raw,metric,load:r.querySelector('.exload').value.trim(),total:metric!=='attendance'&&valid?parts.reduce((a,b)=>a+Number(b),0):null};
- }).filter(x=>x.name);
  try{
+  const date=$('wDate').value||today;
+  if(!FitnessCore.isValidPastDate(date,today))return alert('Workout date must be valid and cannot be in the future.');
+  const exercises=[...$('exRows').rows].map(r=>{
+   const raw=r.querySelector('.exreps').value.trim(),metric=r.querySelector('.exmetric').value,parts=raw.split('+').map(x=>x.trim()),valid=parts.length&&parts.every(x=>x!==''&&Number.isFinite(Number(x))&&Number(x)>=0);
+   if(raw&&!valid)throw new Error('Every set value must be a non-negative number, separated by +.');
+   const load=r.querySelector('.exload').value.trim();
+   if(load&&!/^\d+(?:\.\d+)?\s*(?:kg|kgs|lb|lbs)?$/i.test(load))throw new Error('Load must be a non-negative number with an optional kg or lb unit.');
+   return {name:r.querySelector('.exname').value.trim(),sets:raw,metric,load,total:metric!=='attendance'&&valid?parts.reduce((a,b)=>a+Number(b),0):null};
+  }).filter(x=>x.name);
   if(!exercises.length)return alert('Select at least one exercise.');
   db.workouts.push({id:crypto.randomUUID(),date,day:$('wDay').value,note:$('wNote').value,exercises});
   $('wNote').value='';$('exRows').innerHTML='';for(let i=0;i<3;i++)addEx();save();
@@ -951,7 +953,7 @@ $('fitAssessment').innerHTML=latest?'<div class="task"><b>Latest · '+esc(latest
 const mobility=['60-second deep squat, heels down','Standing toe touch, knees straight','Overhead arms against wall without back arch'];$('fitMobility').innerHTML=mobility.map((m,i)=>'<label class="task"><input type="checkbox" data-fit-mob="'+i+'" '+(f.mobility[i]?'checked':'')+'> '+m+'</label>').join('');
 $('fitDailyHistory').textContent='Endurance qualifying runs in last 8 weeks: '+end.runs+' · second-longest: '+(end.second??'not yet available')+' km';
 $('fitBackupStatus').textContent=storageRecoveryRequired?'RECOVERY MODE: writes disabled to protect corrupt local data.':'Fitness data is nested in purgatory-v02.'}
-function fitInvalidate(id){const session=db.fitness.sessions.find(x=>x.id===id);if(!session||session.invalidated)return;const award=fitActiveAwards().find(x=>x.week===session.week&&x.slot===session.slot&&(x.sourceSessionId===session.id||(session.sourceWorkoutId&&x.sourceWorkoutId===session.sourceWorkoutId)));if(award&&!db.fitness.ledger.some(x=>x.type==='reversal'&&x.awardId===award.id))db.fitness.ledger.push({id:'reversal:'+award.id,type:'reversal',awardId:award.id,sourceWorkoutId:session.sourceWorkoutId,week:session.week,slot:session.slot,xp:0,date:today});session.invalidated=true;save()}
+function fitInvalidate(id){const session=db.fitness.sessions.find(x=>x.id===id);if(!session||session.invalidated)return;const awards=db.fitness.ledger.filter(x=>x.type==='award'&&x.week===session.week&&x.slot===session.slot);for(const award of awards)if(!db.fitness.ledger.some(x=>x.type==='reversal'&&x.awardId===award.id))db.fitness.ledger.push({id:'reversal:'+award.id,type:'reversal',awardId:award.id,sourceWorkoutId:session.sourceWorkoutId,week:session.week,slot:session.slot,xp:0,date:today});session.invalidated=true;save()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fit-reverse]');if(b)fitInvalidate(b.dataset.fitReverse)});
 document.querySelector('#nav [data-page="fitness"]').onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));document.querySelector('#nav [data-page="fitness"]').classList.add('active');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('fitness').classList.remove('hidden');document.querySelector('.main').dataset.activePage='fitness';$('crumb').textContent='SYSTEM / FITNESS';$('title').textContent='Fitness System';renderFitness()};
 $('fitStartTemplate').onclick=()=>{const slot=FIT_SLOTS.find(x=>x.id===$('fitSlot').value);if(!slot)return;const names=slot.primary.length?slot.primary:[];db.exerciseLibrary=[...new Set([...(db.exerciseLibrary||[]),...names])];$('wDate').value=today;$('wDay').value=slot.id==='push-a'?'Push':slot.id==='pull-a'?'Pull':slot.id==='legs'?'Legs':slot.id==='upper-b'?'Upper':'Cardio';$('wNote').value='PURGATORY template · '+slot.name;$('exRows').innerHTML='';for(const name of names)addEx(name);if(!names.length)addEx('Skipping');document.querySelector('#nav button[data-page="health"]').click();$('fitLinkStatus').textContent='Template loaded in Health. Enter sets and load, save the workout, then link it back here.'};
@@ -965,7 +967,7 @@ $('fitLink').onclick=()=>{
  if(run&&(!Number.isFinite(distance)||distance<0||distance>100))return alert('Run distance must be between 0 and 100 km.');
  if(db.fitness.sessions.some(x=>x.week===week&&x.slot===slot.id&&!x.invalidated))return alert('This training slot already has an active session this week. Invalidate it before logging a replacement.');
  const completed=fitPrimaryComplete(workout,slot),sets=workout.exercises.reduce((n,x)=>n+String(x.sets||'').split('+').filter(v=>Number(v.trim())>0).length,0);
- const runMinutes=run?workout.exercises.filter(e=>e.metric==='minutes').reduce((n,e)=>n+(Number(e.total)||0),0):0;
+ const runMinutes=run?workout.exercises.filter(e=>e.metric==='minutes'&&/run|running|jog|treadmill/i.test(e.name||'')).reduce((n,e)=>n+(Number(e.total)||0),0):0;
  const conversational=$('fitConversational').checked;
  const runQualifies=run&&FitnessCore.qualifiesRun({distanceKm:distance,durationMinutes:runMinutes,conversational});
  const requiredSets=Math.ceil((slot.id==='legs'?15:slot.id==='pull-a'?11:13)*2/3);
