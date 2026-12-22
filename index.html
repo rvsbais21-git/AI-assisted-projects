@@ -593,7 +593,7 @@ h1{font:900 clamp(42px,5vw,72px) 'Bebas Neue',Impact,sans-serif;letter-spacing:1
 <div class="card s4"><span class="label">CURRENT RANK</span><div class="metric" id="fitRank">PROVISIONAL</div><div class="sub" id="fitRankText">Awaiting qualifying assessments</div></div>
 <div class="card s12"><h2 class="paneltitle">Weekly programme</h2><p class="note">Four lifting sessions and one main run. Optional second run earns no XP but contributes to endurance. Each planned session can award 120 XP, maximum 600 per week.</p><div id="fitSchedule"></div></div>
 <div class="card s6"><h2 class="paneltitle">Link a completed workout</h2><p class="note">Start from a slot template to prefill the named primary exercises in Health. Record the workout there once, then link it here. Each named primary requires at least two logged sets.</p><button class="btn" id="fitStartTemplate">START SELECTED SLOT IN HEALTH</button>
-<div class="form"><label>Training slot<select id="fitSlot" class="field"><option value="push-a">Push A · Monday</option><option value="pull-a">Pull A · Tuesday</option><option value="legs">Legs + Core · Wednesday</option><option value="upper-b">Upper B · Friday</option><option value="main-run">Main run · Saturday</option><option value="optional-run">Optional run · no XP</option></select></label><label>Saved source workout<select id="fitSource" class="field"></select></label><label>Run distance (km; running only)<input id="fitDistance" class="field" type="number" min="0" max="100" step=".01"></label></div><label class="task"><input id="fitConversational" type="checkbox"> Continuous conversational-pace run, without walking (qualifies for Endurance)</label><button class="btn primary" id="fitLink">LINK WORKOUT</button><div class="note" id="fitLinkStatus" role="status"></div></div>
+<div class="form"><label>Training slot<select id="fitSlot" class="field"><option value="push-a">Push A · Monday</option><option value="pull-a">Pull A · Tuesday</option><option value="legs">Legs + Core · Wednesday</option><option value="upper-b">Upper B · Friday</option><option value="main-run">Main run · Saturday</option><option value="optional-run">Optional run · no XP</option></select></label><label>Saved source workout<select id="fitSource" class="field"></select></label><label>Run distance (km; running only)<input id="fitDistance" class="field" type="number" min="0" max="100" step=".01"></label><p class="note">For a qualifying run, record an exercise named Running, Jogging or Treadmill with its duration measured in minutes; also enter distance and confirm continuous conversational pace.</p></div><label class="task"><input id="fitConversational" type="checkbox"> Continuous conversational-pace run, without walking (qualifies for Endurance)</label><button class="btn primary" id="fitLink">LINK WORKOUT</button><div class="note" id="fitLinkStatus" role="status"></div></div>
 <div class="card s6"><h2 class="paneltitle">Training ledger</h2><div id="fitHistory"></div></div>
 <div class="card s12"><h2 class="paneltitle">Physical assessment</h2><p class="note">Endurance uses the longest conversational-pace distance completed at least twice in the preceding eight weeks. Runs must be continuous, without walking. Until a distance has been completed twice, Endurance and overall rank remain provisional. Keep equipment, movement standard and test conditions consistent.</p>
 <div class="form"><label>Date<input id="fitTestDate" class="field" type="date"></label><label>Pull-ups<input id="fitPull" class="field" type="number" min="0" max="100"></label><label>Push-ups<input id="fitPush" class="field" type="number" min="0" max="150"></label><label>Overhead press reps<input id="fitPressReps" class="field" type="number" min="0" max="100"></label><label>Press load per hand (kg)<input id="fitPressLoad" class="field" type="number" min="0" step=".5" value="10"></label><label>Split squat weaker-leg reps<input id="fitSplit" class="field" type="number" min="0" max="100"></label><label>Split squat load per hand (kg)<input id="fitSplitLoad" class="field" type="number" min="0" step=".5" value="10"></label><label>Test version<input id="fitVersion" class="field" value="fitness-v1"></label></div>
@@ -944,7 +944,62 @@ function fitStrength(a){const p=fitInterp(a.pullups,[[0,0],[4,25],[8,50],[15,75]
 function fitEndurance(){const cutoff=new Date(today+'T12:00:00');cutoff.setDate(cutoff.getDate()-56);const cutoffDate=localDateISO(cutoff);const runs=db.fitness.sessions.filter(x=>x.qualifyingRun&&!x.invalidated&&x.distanceKm>0&&FitnessCore.isValidPastDate(x.date,today)&&x.date>=cutoffDate&&x.date<=today);const counts=new Map();runs.forEach(x=>counts.set(String(x.distanceKm),(counts.get(String(x.distanceKm))||0)+1));const qualifying=[...counts.entries()].filter(([,count])=>count>=2).map(([distance])=>Number(distance)).sort((a,b)=>b-a);return{score:qualifying.length?fitInterp(qualifying[0],[[0,0],[2,25],[4,50],[7,75],[10,100]]):null,runs:runs.length,second:qualifying[0]??null}}
 function fitAward(session,slot){if(!slot.xp||!session.qualifies)return false;const active=fitActiveAwards();if(active.some(x=>x.week===session.week&&x.slot===slot.id))return false;const weekly=active.filter(x=>x.week===session.week).reduce((n,x)=>n+(Number(x.xp)||0),0);if(weekly+slot.xp>600)return false;const revision=FitnessCore.nextAwardRevision(db.fitness.ledger,session.week,slot.id),id='award:'+session.week+':'+slot.id+':'+revision;if(db.fitness.ledger.some(x=>x.id===id))return false;db.fitness.ledger.push({id,type:'award',week:session.week,slot:slot.id,sourceWorkoutId:session.sourceWorkoutId,sourceSessionId:session.id,xp:slot.xp,date:session.date});return true}
 function fitPrimaryComplete(workout,slot){if(!slot.primary.length)return true;const aliases={'Chest press':['chest press','overhead press'],'Dumbbell rows':['dumbbell rows'],'Bulgarian split squats':['bulgarian split squats','reverse lunges','forward lunges'],'Dumbbell deadlift':['dumbbell deadlift']};return slot.primary.every(name=>workout.exercises.some(e=>(aliases[name]||[name]).includes(e.name.trim().toLowerCase())&&String(e.sets||'').split('+').filter(v=>Number(v.trim())>0).length>=2))}
-function fitMigrateLegacy(){const raw=localStorage.getItem('purgatory-fitness-v1');if(!raw){$('fitBackupStatus').textContent='No legacy fitness dataset found.';return}let old;try{old=JSON.parse(raw)}catch{$('fitBackupStatus').textContent='Legacy data is corrupt. Original key retained; nothing imported.';return}if(!old||old.version!==1||!Array.isArray(old.sessions)||!Array.isArray(old.ledger)){$('fitBackupStatus').textContent='Legacy data format is unsupported. Original key retained.';return}const f=db.fitness,known=new Set(f.sessions.map(x=>x.legacyId||x.id));for(const session of old.sessions){if(known.has(session.id))continue;const copy={...session,id:session.id||crypto.randomUUID(),legacyId:session.id,sourceWorkoutId:null,invalidated:Boolean(session.invalidated),qualifies:Boolean(session.qualifies),importedLegacy:true};f.sessions.push(copy)}const ledgerIds=new Set(f.ledger.map(x=>x.id));for(const event of old.ledger)if(!ledgerIds.has(event.id)){f.ledger.push({...event,sourceSessionId:event.sourceId||null,legacyImported:true});ledgerIds.add(event.id)}f.assessments.push(...(old.assessments||[]).map(a=>({...a,id:typeof a.id==='string'?a.id:crypto.randomUUID(),pullups:Number(a.pullups)||0,pushups:Number(a.pushups)||0,pressReps:Number(a.pressReps??a.ohp)||0,pressLoad:Number(a.pressLoad??a.ohpLoad)||10,pressMethod:'rep-test',split:Number(a.split)||0,splitLoad:Number(a.splitLoad??a.splitLoad)||10,version:typeof a.version==='string'?a.version:'legacy-v1'})).filter(a=>typeof a.date==='string'&&[a.pullups,a.pushups,a.pressReps,a.pressLoad,a.split,a.splitLoad].every(Number.isFinite)&&!f.assessments.some(b=>b.date===a.date&&b.version===a.version)));f.mobility={...(old.mobility&&typeof old.mobility==='object'?old.mobility:{}),...f.mobility};Object.entries(old.daily&&typeof old.daily==='object'?old.daily:{}).forEach(([d,v])=>{const safe={};for(const key of ['water','protein','sleep','sleepQuality','energy','soreness'])if(Number.isFinite(v?.[key]))safe[key]=v[key];db.daily[d]={...safe,...(db.daily[d]||{})}});save();$('fitBackupStatus').textContent='Legacy fitness data merged into purgatory-v02. The original legacy key was retained.'}
+function fitMigrateLegacy(){
+ const raw=localStorage.getItem('purgatory-fitness-v1');
+ if(!raw){$('fitBackupStatus').textContent='No legacy fitness dataset found.';return}
+ let old;
+ try{old=JSON.parse(raw)}catch{$('fitBackupStatus').textContent='Legacy data is corrupt. Original key retained; nothing imported.';return}
+ if(!old||old.version!==1||!Array.isArray(old.sessions)||!Array.isArray(old.ledger)){$('fitBackupStatus').textContent='Legacy data format is unsupported. Original key retained.';return}
+ const f=db.fitness,knownSessions=new Set(f.sessions.map(x=>x.legacyId||x.id)),knownAwards=new Set(f.ledger.map(x=>x.id));
+ const validSlots=new Set(FIT_SLOTS.map(x=>x.id)),eligibleLegacySessions=new Set();
+ for(const session of old.sessions){
+  if(!session||typeof session.id!=='string'||knownSessions.has(session.id)||!validSlots.has(session.slot))continue;
+  const validDate=FitnessCore.isValidPastDate(session.date,today);
+  const invalidated=Boolean(session.invalidated)||!validDate;
+  const copy={...session,id:session.id,legacyId:session.id,sourceWorkoutId:null,invalidated,qualifies:Boolean(session.qualifies)&&validDate&&!invalidated,importedLegacy:true};
+  f.sessions.push(copy);knownSessions.add(session.id);
+  if(copy.qualifies&&!copy.invalidated)eligibleLegacySessions.add(session.id);
+ }
+ for(const event of old.ledger){
+  if(!event||typeof event.id!=='string'||knownAwards.has(event.id)||!['award','reversal'].includes(event.type)||!Number.isFinite(Number(event.xp))||Number(event.xp)<0)continue;
+  if(event.type==='award'){
+   const sourceId=event.sourceId||event.sourceSessionId||null;
+   if(sourceId&&!eligibleLegacySessions.has(sourceId))continue;
+   if(event.week&&typeof event.week==='string'&&event.week>today)continue;
+   if(!FitnessCore.isValidPastDate(event.date,today))continue;
+   if(Number(event.xp)>120||!validSlots.has(event.slot))continue;
+  }else if(typeof event.awardId!=='string'||!event.awardId)continue;
+  f.ledger.push({...event,xp:Number(event.xp),sourceSessionId:event.sourceId||event.sourceSessionId||null,legacyImported:true});
+  knownAwards.add(event.id);
+ }
+ for(const legacy of old.assessments||[]){
+  if(!legacy||typeof legacy!=='object')continue;
+  const assessment={
+   id:typeof legacy.id==='string'?legacy.id:crypto.randomUUID(),
+   date:legacy.date,
+   pullups:Number(legacy.pullups??legacy.pullupsCount??0),
+   pushups:Number(legacy.pushups??legacy.pushupsCount??0),
+   pressReps:Number(legacy.pressReps??legacy.ohp??0),
+   pressLoad:Number(legacy.pressLoad??legacy.ohpLoad??10),
+   pressMethod:'rep-test',
+   split:Number(legacy.split??0),
+   splitLoad:Number(legacy.splitLoad??10),
+   version:typeof legacy.version==='string'?legacy.version:'legacy-v1',
+  };
+  if(FitnessCore.validateAssessment(assessment,today))continue;
+  if(!f.assessments.some(existing=>existing.date===assessment.date&&existing.version===assessment.version))f.assessments.push(assessment);
+ }
+ f.mobility={...(old.mobility&&typeof old.mobility==='object'?old.mobility:{}),...f.mobility};
+ for(const [date,values] of Object.entries(old.daily&&typeof old.daily==='object'?old.daily:{})){
+  if(!FitnessCore.isValidPastDate(date,today)||!values||typeof values!=='object')continue;
+  const safe={};
+  for(const key of ['water','protein','sleep','sleepQuality','energy','soreness']){
+   const value=values[key];if(Number.isFinite(value)&&value>=0)safe[key]=value;
+  }
+  db.daily[date]={...(safe||{}),...(db.daily[date]||{})};
+ }
+ save();$('fitBackupStatus').textContent='Legacy data merged. Invalid or future-dated sessions and assessments were retained only as non-qualifying history. Original legacy key was retained.';
+}
 function renderFitness(){if(!$('fitSchedule'))return;renderGoogleHealth();const f=db.fitness,now=fitWeek(today),awards=fitActiveAwards(),info=fitLevel(),weekly=awards.filter(x=>x.week===now).reduce((n,x)=>n+x.xp,0),assess=f.assessments.slice().sort((a,b)=>a.date.localeCompare(b.date)),latest=assess.at(-1),end=fitEndurance();$('fitLevel').textContent=info.level;$('fitXpText').textContent=info.xp+' XP · '+info.left+'/'+info.cost+' to next level';$('fitWeekXp').textContent=weekly+' / 600';$('fitRank').textContent=latest&&end.score!==null?fitRank(Math.min(fitStrength(latest),end.score)):'PROVISIONAL';$('fitRankText').textContent=latest?'Strength '+fitStrength(latest)+' · Endurance '+(end.score===null?'provisional ('+end.runs+'/2 runs)':end.score):'Complete a baseline and log two qualifying runs';
 const slotDone=id=>f.sessions.some(x=>x.week===now&&x.slot===id&&!x.invalidated&&x.qualifies);$('fitSchedule').innerHTML=FIT_SLOTS.map(x=>'<div class="task"><b>'+x.day+' · '+x.name+'</b> — '+(slotDone(x.id)?'QUALIFIED':f.sessions.some(y=>y.week===now&&y.slot===x.id&&!y.invalidated)?'LOGGED · NOT QUALIFIED':'PLANNED')+' · '+x.xp+' XP</div>').join('');
 const source=$('fitSource'),previous=source.value;source.innerHTML='<option value="">Choose a saved Health workout…</option>'+db.workouts.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(w=>'<option value="'+esc(w.id)+'">'+esc(w.date)+' · '+esc(w.day)+' · '+esc(w.exercises.map(e=>e.name).join(', ').slice(0,90))+'</option>').join('');if([...source.options].some(o=>o.value===previous))source.value=previous;
