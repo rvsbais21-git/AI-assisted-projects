@@ -112,7 +112,7 @@ async function decryptHealthDataRow(row: any) {
 async function healthDataFor(userId: string) {
   return await decryptHealthDataRow(await healthDataRecordFor(userId))
 }
-async function storeHealthData(userId: string, value: Record<string, unknown>, expectedUpdatedAt: string | null) {
+async function storeHealthData(userId: string, value: Record<string, unknown>, expectedRevision: string | null) {
   const serialized = JSON.stringify(value)
   if (serialized.length > 2_000_000) throw new Error('Imported health data exceeds the 2 MB storage limit. Delete older imported data or sync a smaller range.')
   const encrypted = await encrypt(value, 'GOOGLE_HEALTH_DATA_ENCRYPTION_KEY')
@@ -126,9 +126,10 @@ async function storeHealthData(userId: string, value: Record<string, unknown>, e
     date_from: range?.from || null,
     date_to: range?.to || null,
     updated_at: new Date().toISOString(),
+    revision: crypto.randomUUID(),
   }
   let result: any[]
-  if (expectedUpdatedAt === null) {
+  if (expectedRevision === null) {
     try {
       result = await database('purgatory_google_health_data', {
         method: 'POST',
@@ -145,7 +146,7 @@ async function storeHealthData(userId: string, value: Record<string, unknown>, e
   } else {
     result = await database(
       'purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId)
-      + '&updated_at=eq.' + encodeURIComponent(expectedUpdatedAt),
+      + '&revision=eq.' + encodeURIComponent(expectedRevision),
       { method: 'PATCH', body: JSON.stringify(body) },
     )
   }
@@ -183,7 +184,7 @@ async function deleteHealthData(userId: string) {
     } else {
       result = await database(
         'purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId)
-        + '&updated_at=eq.' + encodeURIComponent(existing.updated_at),
+        + '&revision=eq.' + encodeURIComponent(existing.revision),
         { method: 'PATCH', body: JSON.stringify(body) },
       )
     }
@@ -578,7 +579,7 @@ async function syncHealthData(userId: string, timeZone: string) {
     }
     result = mergeSyncWindow(latest, fresh, start, end, active.map(spec => spec[0]))
     try {
-      await storeHealthData(userId, result, latestRow?.updated_at || null)
+      await storeHealthData(userId, result, latestRow?.revision || null)
       saved = true
       break
     } catch (error) {
@@ -729,7 +730,7 @@ Deno.serve(async (request: Request) => {
       }
       const previous = await decryptHealthDataRow(previousRow)
       const merged = mergeLegacyHealthData(previous, data)
-      await storeHealthData(userId, merged, previousRow?.updated_at || null)
+      await storeHealthData(userId, merged, previousRow?.revision || null)
       return json({ migrated: true, dailyRecords: Object.keys(data.daily).length, activities: data.activities.length })
     }
     if (body.action === 'sync') {
