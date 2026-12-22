@@ -956,23 +956,28 @@ function fitMigrateLegacy(){
   if(!session||typeof session.id!=='string'||knownSessions.has(session.id)||!validSlots.has(session.slot))continue;
   const validDate=FitnessCore.isValidPastDate(session.date,today);
   const invalidated=Boolean(session.invalidated)||!validDate;
-  const copy={...session,id:session.id,legacyId:session.id,sourceWorkoutId:null,invalidated,qualifies:Boolean(session.qualifies)&&validDate&&!invalidated,importedLegacy:true};
+  const copy={...session,id:session.id,legacyId:session.id,sourceWorkoutId:null,week:fitWeek(session.date),invalidated,qualifies:Boolean(session.qualifies)&&validDate&&!invalidated,importedLegacy:true};
   f.sessions.push(copy);knownSessions.add(session.id);
   if(copy.qualifies&&!copy.invalidated)eligibleLegacySessions.add(session.id);
  }
  for(const event of old.ledger){
-  if(!event||typeof event.id!=='string'||knownAwards.has(event.id)||!['award','reversal'].includes(event.type)||!Number.isFinite(Number(event.xp))||Number(event.xp)<0)continue;
-  if(event.type==='award'){
-   const sourceId=event.sourceId||event.sourceSessionId||null;
-   if(sourceId&&!eligibleLegacySessions.has(sourceId))continue;
-   if(event.week&&typeof event.week==='string'&&event.week>today)continue;
-   if(!FitnessCore.isValidPastDate(event.date,today))continue;
-   if(Number(event.xp)>120||!validSlots.has(event.slot))continue;
-  }else if(typeof event.awardId!=='string'||!event.awardId)continue;
-  f.ledger.push({...event,xp:Number(event.xp),sourceSessionId:event.sourceId||event.sourceSessionId||null,legacyImported:true});
-  knownAwards.add(event.id);
- }
- for(const legacy of old.assessments||[]){
+   if(!event||typeof event.id!=='string'||knownAwards.has(event.id)||!['award','reversal'].includes(event.type)||!Number.isFinite(Number(event.xp))||Number(event.xp)<0)continue;
+   const normalized={...event,xp:Number(event.xp)};
+   if(event.type==='award'){
+    const sourceId=event.sourceId||event.sourceSessionId||null,slot=FIT_SLOTS.find(x=>x.id===event.slot);
+    if(sourceId&&!eligibleLegacySessions.has(sourceId))continue;
+    if(!FitnessCore.isValidPastDate(event.date,today)||!slot||slot.xp!==normalized.xp||normalized.xp!==120)continue;
+    normalized.week=fitWeek(event.date);normalized.sourceSessionId=sourceId;
+   }else{
+    if(typeof event.awardId!=='string'||!event.awardId)continue;
+    const target=[...f.ledger,...old.ledger].find(x=>x&&x.type==='award'&&x.id===event.awardId);
+    if(!target)continue;
+    normalized.week=FitnessCore.isValidPastDate(target.date,today)?fitWeek(target.date):target.week;
+    normalized.slot=target.slot;normalized.sourceSessionId=target.sourceSessionId||target.sourceId||null;
+    if(!validSlots.has(normalized.slot))continue;
+   }
+   f.ledger.push({...normalized,legacyImported:true});knownAwards.add(event.id);
+  }for(const legacy of old.assessments||[]){
   if(!legacy||typeof legacy!=='object')continue;
   const assessment={
    id:typeof legacy.id==='string'?legacy.id:crypto.randomUUID(),
