@@ -1234,16 +1234,97 @@ async function saveCloudState(expectedVersion,payload=db){const {data,error}=awa
 function stableStringify(value){if(value===undefined)return'null';if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return'['+value.map(stableStringify).join(',')+']';return'{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stableStringify(value[key])).join(',')+'}'}
 async function cloudFingerprint(value){const bytes=new TextEncoder().encode(stableStringify(value??{}));const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')}
 function readCloudSyncMarker(){try{const marker=JSON.parse(localStorage.getItem(CLOUD_SYNC_MARKER)||'null');return marker&&typeof marker==='object'?marker:null}catch{return null}}
-async function rememberCloudSync(data=db){if(!cloudUser)return;const fingerprint=await cloudFingerprint(data);localStorage.setItem(CLOUD_SYNC_MARKER,JSON.stringify({userId:cloudUser.id,version:cloudVersion,fingerprint}))}
+async function rememberCloudSync(data=db){
+ if(!cloudUser)return;
+ const fingerprint=await cloudFingerprint(data),snapshot=JSON.parse(JSON.stringify(data));
+ const marker={userId:cloudUser.id,version:cloudVersion,fingerprint,snapshot};
+ try{localStorage.setItem(CLOUD_SYNC_MARKER,JSON.stringify(marker))}
+ catch(error){
+  console.error('Could not persist the three-way merge base; future concurrent changes will require manual resolution.',error);
+  try{localStorage.setItem(CLOUD_SYNC_MARKER,JSON.stringify({userId:cloudUser.id,version:cloudVersion,fingerprint}))}catch{}
+ }
+}
 function scheduleCloudSync(){if(!cloudSyncEnabled||cloudSyncPaused||!cloudUser||!cloudClient)return;clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>pushCloudChanges(),1200)}
-async function pushCloudChanges(){if(!cloudSyncEnabled||cloudSyncPaused||!cloudUser)return;const snapshot=JSON.parse(JSON.stringify(db));cloudStatus('Saving changes to your private cloud…');try{const result=await saveCloudState(cloudVersion,snapshot);if(!result?.saved){const remote=await getCloudState();if(remote?.data){const rd=normalizeState(remote.data);if(!mergeConcurrentFitnessState(rd)){cloudSyncPaused=true;cloudSyncEnabled=false;cloudStatus('SYNC PAUSED — unrelated data changed on both devices.');$('cloudDecisionText').textContent='Non-Fitness data differs between devices. Automatic merge was refused; choose which copy to keep.';setCloudButtons({resolve:true});return}cloudVersion=Number(remote.version)||cloudVersion;localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();const retry=await saveCloudState(cloudVersion,JSON.parse(JSON.stringify(db)));if(retry?.saved){cloudVersion=Number(retry.version);await rememberCloudSync(db);cloudStatus('SYNCED · merged concurrent workout and fitness records · version '+cloudVersion);return}}cloudSyncPaused=true;cloudStatus('SYNC PAUSED — concurrent changes need review.');$('cloudDecisionText').textContent='The automatic merge could not be committed. Both copies remain available; no remote data was overwritten.';setCloudButtons({resolve:true});return}cloudVersion=Number(result.version);await rememberCloudSync(snapshot);cloudStatus('SYNCED · version '+cloudVersion+' · '+new Date().toLocaleTimeString())}catch(error){cloudStatus('SYNC ERROR — local changes are safe. '+(error.message||'Check your connection.'));console.error('PURGATORY cloud sync failed:',error)}}
+let cloudPushInFlight=false;
+async function pauseCloudConflict(message){
+ cloudSyncPaused=true;cloudSyncEnabled=false;cloudStatus('SYNC PAUSED — conflicting edits need a decision.');
+ $('cloudDecisionText').textContent=message||'The browser and cloud copies contain conflicting edits. Both copies remain untouched; choose which copy to keep.';
+ setCloudButtons({resolve:true});
+}
+async function pushCloudChanges(){
+ if(!cloudSyncEnabled||cloudSyncPaused||!cloudUser||cloudPushInFlight)return;
+ cloudPushInFlight=true;
+ const snapshot=JSON.parse(JSON.stringify(db));
+ cloudStatus('Saving changes to your private cloud…');
+ try{
+  const result=await saveCloudState(cloudVersion,snapshot);
+  if(!result?.saved){
+   const remote=await getCloudState();
+   if(!remote?.data){await pauseCloudConflict('The cloud copy changed or disappeared during this save. Refresh the cloud state before retrying.');return}
+   const marker=readCloudSyncMarker(),base=marker?.userId===cloudUser.id?marker.snapshot:null;
+   if(!mergeConcurrentFitnessState(remote.data,base)){
+    await pauseCloudConflict('Automatic three-way merge was not safe. Conflicting workouts, weekly slots, XP awards, daily fields, or non-Fitness records were changed on both devices. Both copies remain available; choose one to keep.');
+    return;
+   }
+   cloudVersion=Number(remote.version)||cloudVersion;
+   localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();
+   const mergedSnapshot=JSON.parse(JSON.stringify(db));
+   const retry=await saveCloudState(cloudVersion,mergedSnapshot);
+   if(retry?.saved){
+    cloudVersion=Number(retry.version);await rememberCloudSync(mergedSnapshot);
+    cloudStatus('SYNCED · non-conflicting changes merged · version '+cloudVersion);return;
+   }
+   await pauseCloudConflict('The cloud changed again while the merged copy was being saved. Nothing was overwritten; refresh and resolve the latest versions.');
+   return;
+  }
+  cloudVersion=Number(result.version);await rememberCloudSync(snapshot);
+  cloudStatus('SYNCED · version '+cloudVersion+' · '+new Date().toLocaleTimeString());
+ }catch(error){
+  cloudStatus('SYNC ERROR — local changes are safe. '+(error.message||'Check your connection.'));
+  console.error('PURGATORY cloud sync failed:',error);
+ }finally{cloudPushInFlight=false}
+}
 async function activateRealtime(){if(cloudRealtimeChannel)await cloudClient.removeChannel(cloudRealtimeChannel);cloudRealtimeChannel=cloudClient.channel('purgatory-state-'+cloudUser.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'purgatory_state',filter:'user_id=eq.'+cloudUser.id},payload=>{if(!cloudSyncEnabled)return;const next=Number(payload.new?.version||0);if(JSON.stringify(payload.new?.data)===JSON.stringify(db)){cloudVersion=Math.max(cloudVersion,next);return}if(next>cloudVersion){refreshCloudChoice().catch(error=>{cloudSyncPaused=true;cloudStatus('SYNC PAUSED — automatic merge failed: '+(error.message||'Review both copies.'));setCloudButtons({resolve:true})})}}).subscribe();const files=await uploadPendingResourceFiles();if(files.failed)cloudStatus(files.failed+' PDF upload(s) need retry. Local copies remain safe.');else if(files.uploaded)cloudStatus(files.uploaded+' PDF(s) uploaded to private cloud storage. Local copies remain safe.')}
 function fitStable(value){if(Array.isArray(value))return value.map(fitStable);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,fitStable(value[k])]));return value}
-function fitNonMergeData(state){const copy={...state};delete copy.workouts;delete copy.daily;delete copy.fitness;return JSON.stringify(fitStable(copy))}
-function fitMergeGoogleHealth(local={},remote={}){const localTime=Date.parse(local.syncedAt||'')||0,remoteTime=Date.parse(remote.syncedAt||'')||0,deletedAt=Math.max(Date.parse(local.deletedAt||'')||0,Date.parse(remote.deletedAt||'')||0),latestSync=Math.max(localTime,remoteTime);if(deletedAt>latestSync)return{...(Date.parse(local.deletedAt||'')||0)>= (Date.parse(remote.deletedAt||'')||0)?local:remote,daily:{},activities:[],deletedAt:new Date(deletedAt).toISOString(),syncedAt:null,range:null};if(localTime>remoteTime&&localTime>deletedAt)return{...local,daily:local.daily||{},activities:local.activities||[]};if(remoteTime>localTime&&remoteTime>deletedAt)return{...remote,daily:remote.daily||{},activities:remote.activities||[]};const daily=Object.fromEntries([...new Set([...Object.keys(remote.daily||{}),...Object.keys(local.daily||{})])].map(day=>[day,{...(remote.daily||{})[day],...(local.daily||{})[day]}])),activities=[...new Map([...(remote.activities||[]),...(local.activities||[])].map(x=>[x.id||JSON.stringify(x),x])).values()];return{...remote,...local,daily,activities,syncedAt:localTime>=remoteTime?local.syncedAt:remote.syncedAt,range:localTime>=remoteTime?local.range:remote.range,deletedAt:null}}
-function fitMergeDaily(local,remote){const merged={...(remote||{}),...(local||{})};for(const [key,value] of Object.entries(remote||{})){if((local||{})[key]===null|| (local||{})[key]===undefined)merged[key]=value}return merged}
-function fitMergeSessions(local,remote){const map=new Map();for(const item of [...(remote||[]),...(local||[])]){const prior=map.get(item.id);map.set(item.id,prior?{...prior,...item,invalidated:Boolean(prior.invalidated||item.invalidated)}:{...item})}return [...map.values()]}
-function mergeConcurrentFitnessState(remoteData){const rd=normalizeState(remoteData);if(fitNonMergeData(db)!==fitNonMergeData(rd))return false;const mergeById=(a,b)=>[...new Map([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].map(x=>[x.id||JSON.stringify(x),x])).values()];db.workouts=mergeById(db.workouts,rd.workouts);db.fitness={...rd.fitness,...db.fitness,sessions:fitMergeSessions(db.fitness.sessions,rd.fitness.sessions),ledger:mergeById(rd.fitness.ledger,db.fitness.ledger),assessments:mergeById(rd.fitness.assessments,db.fitness.assessments),mobility:{...rd.fitness.mobility,...db.fitness.mobility},googleHealth:fitMergeGoogleHealth(db.fitness.googleHealth,rd.fitness.googleHealth)};for(const [day,values] of Object.entries(rd.daily||{}))db.daily[day]=fitMergeDaily(db.daily[day],values);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();return true}
+function fitNonMergeData(state){
+ const copy={...state};delete copy.workouts;delete copy.daily;delete copy.fitness;
+ return JSON.stringify(fitStable(copy));
+}
+function mergeMobilityThreeWay(local={},remote={},base={}){
+ const merged={},keys=new Set([...Object.keys(local||{}),...Object.keys(remote||{}),...Object.keys(base||{})]);
+ for(const key of keys){
+  const l=local?.[key],r=remote?.[key],b=base?.[key];let value;
+  if(FitnessCore.same(l,r))value=l;
+  else if(FitnessCore.same(l,b))value=r;
+  else if(FitnessCore.same(r,b))value=l;
+  else return null;
+  if(value!==undefined)merged[key]=value;
+ }
+ return merged;
+}
+function mergeConcurrentFitnessState(remoteData,baseSnapshot){
+ const rd=normalizeState(remoteData);
+ if(!baseSnapshot||typeof baseSnapshot!=='object')return false;
+ const base=normalizeState(baseSnapshot);
+ if(fitNonMergeData(db)!==fitNonMergeData(rd))return false;
+ if(hasLegacyGoogleHealthData()||hasLegacyGoogleHealthDataInState(rd))return false;
+ const workouts=FitnessCore.mergeByIdThreeWay(db.workouts,rd.workouts,base.workouts);
+ const sessions=FitnessCore.mergeByIdThreeWay(db.fitness.sessions,rd.fitness.sessions,base.fitness.sessions);
+ const ledger=FitnessCore.mergeByIdThreeWay(db.fitness.ledger,rd.fitness.ledger,base.fitness.ledger);
+ const assessments=FitnessCore.mergeByIdThreeWay(db.fitness.assessments,rd.fitness.assessments,base.fitness.assessments);
+ const daily=FitnessCore.mergeDailyThreeWay(db.daily||{},rd.daily||{},base.daily||{});
+ const mobility=mergeMobilityThreeWay(db.fitness.mobility,rd.fitness.mobility,base.fitness.mobility);
+ if(!workouts||!sessions||!ledger||!assessments||!daily||!mobility)return false;
+ if(FitnessCore.hasActiveSlotCollision(sessions))return false;
+ db.workouts=workouts;db.daily=daily;
+ db.fitness={...rd.fitness,...db.fitness,sessions,ledger,assessments,mobility};
+ delete db.fitness.googleHealth;
+ localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();return true;
+}
+function hasLegacyGoogleHealthDataInState(state){
+ const data=state?.fitness?.googleHealth;
+ return Boolean(data&&(Object.keys(data.daily||{}).length||(data.activities||[]).length));
+}
 async function refreshCloudChoice(){if(storageRecoveryRequired){cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('SYNC PAUSED — local storage is in recovery mode. Import a verified PURGATORY backup before reconnecting cloud sync.');$('cloudDecisionText').textContent='The corrupt local database has been preserved. Cloud actions are disabled to prevent overwriting the original local data.';return}const remote=await getCloudState();$('cloudActions').style.display='block';if(!remote){cloudVersion=0;cloudSyncEnabled=false;cloudSyncPaused=false;cloudStatus('ACCOUNT CONNECTED · cloud is empty');$('cloudDecisionText').textContent='No cloud dataset exists yet. '+describeData('This browser',localDataSummary())+' Upload this browser copy only if it is the dataset you want to use across devices.';setCloudButtons({local:true});return}cloudVersion=Number(remote.version)||0;const remoteData=normalizeState(remote.data),marker=readCloudSyncMarker();if(marker?.userId===cloudUser.id){const [localFingerprint,remoteFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(remoteData)]);if(localFingerprint===remoteFingerprint){cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(remoteData);cloudStatus('SYNCED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is synced with the cloud dataset.';setCloudButtons();await activateRealtime();return}if(localFingerprint===marker.fingerprint){cloudApplyingRemote=true;db=remoteData;localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudApplyingRemote=false;cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('CLOUD UPDATED · version '+cloudVersion);$('cloudDecisionText').textContent='The newer cloud copy was loaded into this browser.';setCloudButtons();await activateRealtime();return}if(remoteFingerprint===marker.fingerprint){cloudSyncEnabled=true;cloudSyncPaused=false;await pushCloudChanges();if(!cloudSyncPaused)await activateRealtime();return}if(!mergeConcurrentFitnessState(remoteData)){cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('SYNC PAUSED — unrelated data changed on both devices.');$('cloudDecisionText').textContent='Tasks, subjects, DSA records, habits or other non-Fitness data changed on both devices. Automatic merging is disabled to prevent data loss. Choose which copy to keep.';setCloudButtons({resolve:true});return}cloudSyncEnabled=true;cloudSyncPaused=false;cloudStatus('MERGING workout, Fitness ledger and daily records…');await pushCloudChanges();if(!cloudSyncPaused)await activateRealtime();return}cloudSyncEnabled=false;cloudSyncPaused=false;cloudStatus('ACCOUNT CONNECTED · cloud version '+cloudVersion);$('cloudDecisionText').textContent=describeData('This browser',localDataSummary())+' '+describeData('Cloud',cloudSummary(remoteData))+' Select the source to initialise this browser. No data has been overwritten.';setCloudButtons({local:true,remote:true})}
 async function connectCloud(){
  if(!window.supabase?.createClient){cloudStatus('Supabase library did not load. Refresh and try again.');return}
