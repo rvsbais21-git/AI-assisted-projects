@@ -1072,7 +1072,7 @@ async function connectCloud(){
    $('cloudRecoveryForm').style.display='none';$('cloudAuthForm').style.display='grid';$('cloudActions').style.display='none';
    cloudAuthStatus('NOT CONNECTED');cloudStatus('Cloud sync is not active.');
   }else if(event==='SIGNED_IN'&&session?.user){
-   cloudUser=session.user;cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';
+   cloudUser=session.user;cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';googleHealthStatus();
    if(cloudRecoveryMode)return;
    try{await refreshCloudChoice()}catch(e){cloudStatus('Could not read cloud state: '+e.message)}
   }
@@ -1086,7 +1086,7 @@ async function connectCloud(){
  }
  if(cloudUser){
   cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';
-  await refreshCloudChoice();
+  await refreshCloudChoice();await googleHealthStatus();
  }else{
   cloudAuthStatus('NOT CONNECTED');cloudStatus('Sign in to connect this browser.');
  }
