@@ -48,7 +48,7 @@ Run the complete `supabase/google-health.sql` migration. In addition to the encr
 - `purgatory_google_health_data`: application-encrypted health metrics, inaccessible to browser roles.
 - `purgatory_google_health_oauth_states`: short-lived, one-time OAuth nonce records.
 
-The function uses a separate encryption secret for metrics and tokens. The OAuth state table is used to atomically consume a callback nonce once. Deleting a Supabase Auth user cascades deletion of the connection, encrypted health-data and pending-state rows. This does not revoke an outstanding Google grant automatically; the user should remove PURGATORY from Google Account third-party connections if the account is being deleted.
+The function uses a separate encryption secret for metrics and tokens. The OAuth state table is used to atomically consume a callback nonce once. The health-data table retains a minimal deletion tombstone (with no ciphertext) so an in-flight sync cannot resurrect records after deletion; a later user-triggered sync may explicitly create a new dataset. Deleting a Supabase Auth user cascades deletion of the connection, encrypted health-data and pending-state rows. This does not revoke an outstanding Google grant automatically; the user should remove PURGATORY from Google Account third-party connections if the account is being deleted.
 
 ## Privacy and policy readiness
 
