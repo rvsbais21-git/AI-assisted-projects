@@ -13,8 +13,14 @@
   const same=(a,b)=>stable(a)===stable(b);
   function mergeByIdThreeWay(local,remote,base){
     if(!Array.isArray(local)||!Array.isArray(remote)||!Array.isArray(base))return null;
-    const key=x=>String(x&&x.id!==undefined?x.id:stable(x));
-    const lm=new Map(local.map(x=>[key(x),x])),rm=new Map(remote.map(x=>[key(x),x])),bm=new Map(base.map(x=>[key(x),x]));
+    const key=x=>x&&typeof x.id==='string'&&x.id.length?x.id:null;
+    const toMap=array=>{
+      const map=new Map();
+      for(const item of array){const id=key(item);if(!id||map.has(id))return null;map.set(id,item)}
+      return map;
+    };
+    const lm=toMap(local),rm=toMap(remote),bm=toMap(base);
+    if(!lm||!rm||!bm)return null;
     const keys=new Set([...lm.keys(),...rm.keys(),...bm.keys()]),out=[];
     for(const id of keys){
       const l=lm.get(id),r=rm.get(id),b=bm.get(id);
@@ -49,9 +55,12 @@
     return out;
   }
   function activeAwards(ledger){
-    const reversed=new Set((Array.isArray(ledger)?ledger:[]).filter(x=>x&&x.type==='reversal').map(x=>x.awardId));
+    const events=Array.isArray(ledger)?ledger:[];
+    const validSlots=new Set(['push-a','pull-a','legs','upper-b','main-run']);
+    const reversedIds=new Set(events.filter(x=>x&&x.type==='reversal'&&typeof x.awardId==='string').map(x=>x.awardId));
+    const reversedSlots=new Set(events.filter(x=>x&&x.type==='reversal'&&x.week&&x.slot).map(x=>String(x.week)+'|'+String(x.slot)));
     const groups=new Map();
-    for(const award of (Array.isArray(ledger)?ledger:[]).filter(x=>x&&x.type==='award'&&!reversed.has(x.id))){
+    for(const award of events.filter(x=>x&&x.type==='award'&&typeof x.id==='string'&&typeof x.week==='string'&&validSlots.has(x.slot)&&Number(x.xp)===120&&!reversedIds.has(x.id)&&!reversedSlots.has(String(x.week)+'|'+String(x.slot)))){
       const key=String(award.week)+'|'+String(award.slot),prior=groups.get(key);
       if(!prior||String(award.id)<String(prior.id))groups.set(key,award);
     }
