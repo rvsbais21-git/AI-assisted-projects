@@ -29,24 +29,35 @@ Set Edge Function secrets:
 - GOOGLE_HEALTH_CLIENT_ID
 - GOOGLE_HEALTH_CLIENT_SECRET
 - GOOGLE_HEALTH_REDIRECT_URI=https://dfqbdopeprehdkxurqgp.supabase.co/functions/v1/google-health
-- GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY (long random secret)
-- GOOGLE_HEALTH_STATE_SECRET (different long random secret)
+- GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY (at least 32 random characters; used only for OAuth tokens)
+- GOOGLE_HEALTH_DATA_ENCRYPTION_KEY (at least 32 random characters; separate from the token key and used only for imported health metrics)
+- GOOGLE_HEALTH_STATE_SECRET (at least 32 random characters; used only for HMAC OAuth state signing)
 - GOOGLE_HEALTH_FRONTEND_URL=https://rvsbais21-git.github.io/AI-assisted-projects/
 - FRONTEND_ORIGIN=https://rvsbais21-git.github.io
 
 Supabase injects `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` into Edge Functions. Do not try to create secrets with the reserved `SUPABASE_` prefix. Never place service-role credentials or Google client secrets in the frontend or GitHub.
 
+Generate three independent high-entropy secrets locally (for example, `openssl rand -base64 48`) and enter each directly in the Supabase Dashboard. Store a secure offline recovery copy of the two encryption keys. Losing an encryption key makes the corresponding stored ciphertext unrecoverable. Do not rotate either key by simply replacing the secret; rotation requires decrypting and re-encrypting existing rows first.
+
 Example:
-supabase secrets set GOOGLE_HEALTH_CLIENT_ID=... GOOGLE_HEALTH_CLIENT_SECRET=... GOOGLE_HEALTH_REDIRECT_URI=... GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY=... GOOGLE_HEALTH_STATE_SECRET=... GOOGLE_HEALTH_FRONTEND_URL=... FRONTEND_ORIGIN=...
+supabase secrets set GOOGLE_HEALTH_CLIENT_ID=... GOOGLE_HEALTH_CLIENT_SECRET=... GOOGLE_HEALTH_REDIRECT_URI=... GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY=... GOOGLE_HEALTH_DATA_ENCRYPTION_KEY=... GOOGLE_HEALTH_STATE_SECRET=... GOOGLE_HEALTH_FRONTEND_URL=... FRONTEND_ORIGIN=...
+
+## Database migration
+
+Run the complete `supabase/google-health.sql` migration. In addition to the encrypted OAuth token vault, it creates:
+- `purgatory_google_health_data`: application-encrypted health metrics, inaccessible to browser roles.
+- `purgatory_google_health_oauth_states`: short-lived, one-time OAuth nonce records.
+
+The function uses a separate encryption secret for metrics and tokens. The OAuth state table is used to atomically consume a callback nonce once. Deleting a Supabase Auth user cascades deletion of the connection, encrypted health-data and pending-state rows. This does not revoke an outstanding Google grant automatically; the user should remove PURGATORY from Google Account third-party connections if the account is being deleted.
 
 ## Privacy and policy readiness
 
-The app includes a dedicated `privacy.html` notice and an affirmative in-app confirmation immediately before Google OAuth. Review the Google Health API Developer and User Data Policy before enabling access. The policy requires clear disclosure, user deletion controls, encryption of health data at rest and in transit, and limits use to the visible health/fitness feature. The imported health metrics are currently stored in browser `localStorage` and in the user's Supabase state when cloud sync is enabled; PURGATORY does not add separate field-level encryption for those metrics in localStorage. Device-level encryption should be enabled. Because cloud sync transfers health data off-device, Google may require a CASA security assessment before public use. Do not submit this integration for production verification until the storage/security model has been reviewed and brought into compliance.
+The app includes a dedicated `privacy.html` notice and an affirmative in-app confirmation immediately before Google OAuth. Review the Google Health API Developer and User Data Policy before enabling access. The policy requires clear disclosure, user deletion controls, encryption of health data at rest and in transit, and limits use to the visible health/fitness feature. Imported health metrics are now stored in the separate encrypted server vault and are not part of browser `localStorage` or the ordinary `purgatory_state` document after legacy migration. They are returned to the authenticated browser only for display. The privacy notice explains the migration and deletion boundaries. Because health data is processed off-device, confirm the applicable Google verification and CASA assessment requirements before public use. Do not submit the integration for production verification until the storage, key-management and deletion model has been reviewed and brought into compliance.
 
 ## Behavior
 - Connect uses Google OAuth authorization code flow and requests read-only scopes.
 - The callback verifies a signed, short-lived state bound to the authenticated PURGATORY user, exchanges the code, checks users.getIdentity, and stores encrypted tokens in a private table.
 - Sync imports a rolling 90-day window and refreshes access tokens on demand.
-- The UI stores provider metrics under db.fitness.googleHealth, separate from manually entered values.
+- The UI fetches encrypted-vault records for display in browser memory; imported metrics are not written to `db.fitness`, localStorage or normal JSON backups after legacy migration.
 - Imported activities do not enter the XP ledger. Manual programme completion remains authoritative.
 - Sync is user-triggered; webhooks/background sync are not configured.
