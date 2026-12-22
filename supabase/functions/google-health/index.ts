@@ -211,13 +211,14 @@ async function newOAuthState(userId: string) {
   const payload = b64(te.encode(JSON.stringify({ sub: userId, iat: Date.now(), nonce: crypto.randomUUID() })))
   const state = payload + '.' + await hmac(payload)
   const decoded = JSON.parse(td.decode(un64(payload)))
+  const codeVerifier = b64(crypto.getRandomValues(new Uint8Array(32)))
   const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString()
   await database('purgatory_google_health_oauth_states?expires_at=lt.' + encodeURIComponent(new Date().toISOString()), { method: 'DELETE' }).catch(() => null)
   await database('purgatory_google_health_oauth_states', {
     method: 'POST',
-    body: JSON.stringify({ nonce: decoded.nonce, user_id: userId, expires_at: expiresAt }),
+    body: JSON.stringify({ nonce: decoded.nonce, user_id: userId, code_verifier: codeVerifier, expires_at: expiresAt }),
   })
-  return state
+  return { state, codeVerifier }
 }
 async function consumeOAuthState(value: string) {
   const parts = value.split('.')
@@ -238,8 +239,8 @@ async function consumeOAuthState(value: string) {
     + '&used_at=is.null&expires_at=gt.' + encodeURIComponent(now),
     { method: 'PATCH', body: JSON.stringify({ used_at: now }) },
   )
-  if (!Array.isArray(rows) || rows.length !== 1) throw new Error('Google authorization state was already used or has expired.')
-  return payload.sub as string
+  if (!Array.isArray(rows) || rows.length !== 1 || typeof rows[0].code_verifier !== 'string') throw new Error('Google authorization state was already used, expired, or incomplete.')
+  return { userId: payload.sub as string, codeVerifier: rows[0].code_verifier as string }
 }
 
 async function tokenRequest(parameters: URLSearchParams) {
@@ -612,13 +613,15 @@ async function oauthCallback(request: Request) {
     const code = url.searchParams.get('code')
     const state = url.searchParams.get('state')
     if (!code || !state) throw new Error('Google authorization response is incomplete.')
-    const userId = await consumeOAuthState(state)
+    const consumed = await consumeOAuthState(state)
+    const userId = consumed.userId
     const tokens = await tokenRequest(new URLSearchParams({
       code,
       client_id: required('GOOGLE_HEALTH_CLIENT_ID'),
       client_secret: required('GOOGLE_HEALTH_CLIENT_SECRET'),
       redirect_uri: required('GOOGLE_HEALTH_REDIRECT_URI'),
       grant_type: 'authorization_code',
+      code_verifier: consumed.codeVerifier,
     }))
     if (!tokens.refresh_token) throw new Error('Google did not return a refresh token. Revoke the previous grant in Google Account permissions and reconnect.')
     const identity = await googleApi(tokens.access_token, 'users/me/identity')
@@ -676,7 +679,8 @@ Deno.serve(async (request: Request) => {
     const userId = await authenticatedUser(request)
     const body = await request.json().catch(() => ({}))
     if (body.action === 'start') {
-      const state = await newOAuthState(userId)
+      const { state, codeVerifier } = await newOAuthState(userId)
+      const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(codeVerifier))))
       const auth = new URL('https://accounts.google.com/o/oauth2/v2/auth')
       auth.searchParams.set('client_id', required('GOOGLE_HEALTH_CLIENT_ID'))
       auth.searchParams.set('redirect_uri', required('GOOGLE_HEALTH_REDIRECT_URI'))
@@ -689,6 +693,8 @@ Deno.serve(async (request: Request) => {
         'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
       ].join(' '))
       auth.searchParams.set('state', state)
+      auth.searchParams.set('code_challenge', challenge)
+      auth.searchParams.set('code_challenge_method', 'S256')
       auth.searchParams.set('prompt', 'consent')
       return json({ authorizationUrl: auth.toString() })
     }
