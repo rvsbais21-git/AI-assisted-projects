@@ -1,4 +1,5 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
+import { OAuth2Client } from 'npm:google-auth-library@11.4.1'
 
 const API = 'https://health.googleapis.com/v4'
 const FRONTEND_ORIGIN = Deno.env.get('FRONTEND_ORIGIN') || 'https://rvsbais21-git.github.io'
@@ -243,71 +244,65 @@ async function consumeOAuthState(value: string) {
   return { userId: payload.sub as string, codeVerifier: rows[0].code_verifier as string }
 }
 
-async function tokenRequest(parameters: URLSearchParams) {
-  const response = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: parameters,
+function googleOAuthClient() {
+  return new OAuth2Client({
+    clientId: required('GOOGLE_HEALTH_CLIENT_ID'),
+    clientSecret: required('GOOGLE_HEALTH_CLIENT_SECRET'),
+    redirectUri: required('GOOGLE_HEALTH_REDIRECT_URI'),
   })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const error = new Error(body.error_description || body.error || 'Google token exchange failed.')
-    ;(error as Error & { googleError?: string }).googleError = body.error
-    throw error
-  }
-  return body
 }
+
 function isAccountNotLinked(error: any) {
   return error?.status === 'ACCOUNT_NOT_LINKED'
     || error?.details?.some?.((detail: any) => detail?.reason === 'ACCOUNT_NOT_LINKED')
 }
-async function googleApi(accessToken: string, path: string) {
-  const response = await fetch(API + '/' + path, {
-    headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
-  })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) {
+async function googleApi(oauth: OAuth2Client, path: string) {
+  try {
+    const response = await oauth.request({ url: API + '/' + path, method: 'GET', headers: { Accept: 'application/json' } })
+    return response.data
+  } catch (error) {
+    const response = (error as any)?.response
+    const body = response?.data || {}
     if (isAccountNotLinked(body?.error)) {
       throw new Error('Your Google Account is not linked to a Google Health profile. Open the Google Health mobile app, finish account setup, and reconnect.')
     }
-    if (response.status === 401) throw new Error('Google authorization expired. Reconnect Google Health.')
-    const status = body?.error?.status || body?.error?.code || response.status
-    throw new Error(String(status) + ': ' + (body?.error?.message || 'Google Health API request failed.'))
+    if (response?.status === 401) throw new Error('Google authorization expired. Reconnect Google Health.')
+    const status = body?.error?.status || body?.error?.code || response?.status || 'Google Health error'
+    throw new Error(String(status) + ': ' + (body?.error?.message || (error instanceof Error ? error.message : 'Google Health API request failed.')))
   }
-  return body
 }
 async function accessFor(userId: string, forceRefresh = false) {
   const row = await connectionFor(userId)
   if (!row?.token_iv || !row?.token_ciphertext) throw new Error('Google Health is not connected.')
   if (row.last_error === 'invalid_grant') throw new Error('Google authorization was revoked or expired. Reconnect Google Health.')
-  const tokens = await decrypt(row.token_iv, row.token_ciphertext)
-  if (!forceRefresh && tokens.expires_at > Date.now() + 90_000) return { access: tokens.access_token, record: row }
-  if (!tokens.refresh_token) throw new Error('Google authorization has no refresh token. Reconnect Google Health.')
-  let refreshed: any
+  const stored = await decrypt(row.token_iv, row.token_ciphertext)
+  const oauth = googleOAuthClient()
+  oauth.setCredentials({
+    access_token: stored.access_token,
+    refresh_token: stored.refresh_token,
+    expiry_date: Number(stored.expires_at) || undefined,
+  })
+  // Use Google's supported auth client for automatic on-demand refresh.
+  // A forced refresh is reserved for an explicit status revalidation.
+  if (forceRefresh) oauth.credentials.expiry_date = 0
   try {
-    refreshed = await tokenRequest(new URLSearchParams({
-      client_id: required('GOOGLE_HEALTH_CLIENT_ID'),
-      client_secret: required('GOOGLE_HEALTH_CLIENT_SECRET'),
-      refresh_token: tokens.refresh_token,
-      grant_type: 'refresh_token',
-    }))
+    await oauth.getAccessToken()
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Token refresh failed.'
-    const googleError = (error as Error & { googleError?: string })?.googleError
-    const invalidGrant = googleError === 'invalid_grant' || message.includes('invalid_grant')
+    const message = error instanceof Error ? error.message : 'Google token refresh failed.'
+    const errorCode = (error as any)?.response?.data?.error
+    const invalidGrant = errorCode === 'invalid_grant' || message.includes('invalid_grant')
     if (invalidGrant) await saveConnection(userId, { last_error: 'invalid_grant' })
     throw new Error(invalidGrant ? 'Google authorization was revoked or expired. Reconnect Google Health.' : message)
   }
-  const nextTokens = {
-    ...tokens,
-    access_token: refreshed.access_token,
-    refresh_token: refreshed.refresh_token || tokens.refresh_token,
-    expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000,
+  const credentials = oauth.credentials
+  if (!credentials.access_token) throw new Error('Google could not issue an access token. Reconnect Google Health.')
+  const expiry = Number(credentials.expiry_date) || Date.now() + 3600_000
+  if (credentials.access_token !== stored.access_token || expiry !== Number(stored.expires_at)) {
+    const nextStored = { ...stored, access_token: credentials.access_token, refresh_token: credentials.refresh_token || stored.refresh_token, expires_at: expiry }
+    const encrypted = await encrypt(nextStored)
+    await saveConnection(userId, { token_iv: encrypted.iv, token_ciphertext: encrypted.ciphertext, last_error: null })
   }
-  const encrypted = await encrypt(nextTokens)
-  const scopes = refreshed.scope || row.scopes
-  await saveConnection(userId, { token_iv: encrypted.iv, token_ciphertext: encrypted.ciphertext, scopes, last_error: null })
-  return { access: nextTokens.access_token, record: { ...row, scopes } }
+  return { oauth, record: row }
 }
 
 const numberOrNull = (value: unknown) => {
@@ -410,14 +405,14 @@ function addCivilDays(date: string, delta: number) {
   const value = new Date(Date.UTC(year, month - 1, day + delta))
   return value.toISOString().slice(0, 10)
 }
-async function listDataPoints(access: string, type: string, filter: string, pageSize: number, reconcile = false) {
+async function listDataPoints(oauth: OAuth2Client, type: string, filter: string, pageSize: number, reconcile = false) {
   const records: any[] = []
   let pageToken = ''
   for (let page = 0; page < 100; page++) {
     const parameters = new URLSearchParams({ filter, pageSize: String(pageSize) })
     if (pageToken) parameters.set('pageToken', pageToken)
     const resource = 'users/me/dataTypes/' + type + '/dataPoints' + (reconcile ? ':reconcile' : '')
-    const response = await googleApi(access, resource + '?' + parameters)
+    const response = await googleApi(oauth, resource + '?' + parameters)
     records.push(...(response.dataPoints || []))
     pageToken = response.nextPageToken || ''
     if (!pageToken) return records
@@ -531,7 +526,7 @@ function mergeSyncWindow(existing: any, fresh: any, start: string, end: string, 
 }
 async function syncHealthData(userId: string, timeZone: string) {
   const startedAt = Date.now()
-  const { access, record } = await accessFor(userId)
+  const { oauth, record } = await accessFor(userId)
   const initialRow = await healthDataRecordFor(userId)
   const end = civilToday(timeZone)
   const start = addCivilDays(end, -89)
@@ -551,7 +546,7 @@ async function syncHealthData(userId: string, timeZone: string) {
   const active = specs.filter(spec => granted.has(spec[3]))
   const unavailableTypes = specs.filter(spec => !granted.has(spec[3])).map(spec => spec[0])
   if (!active.length) throw new Error('No read-only Google Health data permissions were granted. Reconnect and allow at least one category. Existing imported data was not deleted.')
-  const responses = await Promise.all(active.map(spec => listDataPoints(access, spec[0], spec[1], spec[2], spec[4])))
+  const responses = await Promise.all(active.map(spec => listDataPoints(oauth, spec[0], spec[1], spec[2], spec[4])))
   const fresh = { daily: {} as Record<string, any>, activities: [] as any[] }
   active.forEach((spec, index) => {
     const normalized = normalizeDataPoints(spec[0], responses[index])
@@ -615,21 +610,17 @@ async function oauthCallback(request: Request) {
     if (!code || !state) throw new Error('Google authorization response is incomplete.')
     const consumed = await consumeOAuthState(state)
     const userId = consumed.userId
-    const tokens = await tokenRequest(new URLSearchParams({
-      code,
-      client_id: required('GOOGLE_HEALTH_CLIENT_ID'),
-      client_secret: required('GOOGLE_HEALTH_CLIENT_SECRET'),
-      redirect_uri: required('GOOGLE_HEALTH_REDIRECT_URI'),
-      grant_type: 'authorization_code',
-      code_verifier: consumed.codeVerifier,
-    }))
+    const oauth = googleOAuthClient()
+    const tokenResponse = await oauth.getToken({ code, codeVerifier: consumed.codeVerifier, redirect_uri: required('GOOGLE_HEALTH_REDIRECT_URI') })
+    const tokens = tokenResponse.tokens
     if (!tokens.refresh_token) throw new Error('Google did not return a refresh token. Revoke the previous grant in Google Account permissions and reconnect.')
-    const identity = await googleApi(tokens.access_token, 'users/me/identity')
+    oauth.setCredentials(tokens)
+    const identity = await googleApi(oauth, 'users/me/identity')
     if (!identity.healthUserId) throw new Error('Google did not return a linked Google Health user identity.')
     const encrypted = await encrypt({
       access_token: tokens.access_token,
       refresh_token: tokens.refresh_token,
-      expires_at: Date.now() + Number(tokens.expires_in || 3600) * 1000,
+      expires_at: Number(tokens.expiry_date) || Date.now() + Number(tokens.expires_in || 3600) * 1000,
     })
     await saveConnection(userId, {
       token_iv: encrypted.iv,
@@ -660,10 +651,16 @@ async function disconnectGoogle(userId: string) {
     try { tokens = await decrypt(row.token_iv, row.token_ciphertext) } catch {
       throw new Error('Stored Google credentials could not be decrypted. They were retained; resolve the encryption-key configuration before retrying disconnect.')
     }
+    const oauth = googleOAuthClient()
+    oauth.setCredentials({ access_token: tokens.access_token, refresh_token: tokens.refresh_token })
     const revokeToken = tokens.refresh_token || tokens.access_token
     if (revokeToken) {
-      const response = await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(revokeToken), { method: 'POST' })
-      if (!response.ok) throw new Error('Google did not confirm token revocation (HTTP ' + response.status + '). Credentials were retained so revocation can be retried.')
+      try {
+        await oauth.revokeToken(revokeToken)
+      } catch (error) {
+        const status = (error as any)?.response?.status || 'unknown'
+        throw new Error('Google did not confirm token revocation (' + status + '). Credentials were retained so revocation can be retried.')
+      }
     }
   }
   await database('purgatory_google_health_connections?user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' })
@@ -681,22 +678,22 @@ Deno.serve(async (request: Request) => {
     if (body.action === 'start') {
       const { state, codeVerifier } = await newOAuthState(userId)
       const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(codeVerifier))))
-      const auth = new URL('https://accounts.google.com/o/oauth2/v2/auth')
-      auth.searchParams.set('client_id', required('GOOGLE_HEALTH_CLIENT_ID'))
-      auth.searchParams.set('redirect_uri', required('GOOGLE_HEALTH_REDIRECT_URI'))
-      auth.searchParams.set('response_type', 'code')
-      auth.searchParams.set('access_type', 'offline')
-      auth.searchParams.set('include_granted_scopes', 'true')
-      auth.searchParams.set('scope', [
-        'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
-        'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
-        'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
-      ].join(' '))
-      auth.searchParams.set('state', state)
-      auth.searchParams.set('code_challenge', challenge)
-      auth.searchParams.set('code_challenge_method', 'S256')
-      auth.searchParams.set('prompt', 'consent')
-      return json({ authorizationUrl: auth.toString() })
+      const oauth = googleOAuthClient()
+      const authorizationUrl = oauth.generateAuthUrl({
+        response_type: 'code',
+        access_type: 'offline',
+        include_granted_scopes: true,
+        scope: [
+          'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
+          'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+          'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
+        ],
+        state,
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        prompt: 'consent',
+      })
+      return json({ authorizationUrl })
     }
     if (body.action === 'status') {
       let row = await connectionFor(userId)
