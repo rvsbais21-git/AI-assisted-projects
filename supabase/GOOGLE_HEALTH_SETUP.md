@@ -46,7 +46,7 @@ supabase secrets set GOOGLE_HEALTH_CLIENT_ID=... GOOGLE_HEALTH_CLIENT_SECRET=...
 
 Run the complete `supabase/google-health.sql` migration. In addition to the encrypted OAuth token vault, it creates:
 - `purgatory_google_health_data`: application-encrypted health metrics, inaccessible to browser roles.
-- `purgatory_google_health_oauth_states`: short-lived, one-time OAuth nonce records.
+- `purgatory_google_health_oauth_states`: short-lived, one-time OAuth nonce records and server-side PKCE verifiers.
 
 The function uses a separate encryption secret for metrics and tokens. The OAuth state table is used to atomically consume a callback nonce once. The health-data table retains a minimal deletion tombstone (with no ciphertext) so an in-flight sync cannot resurrect records after deletion; a later user-triggered sync may explicitly create a new dataset. Deleting a Supabase Auth user cascades deletion of the connection, encrypted health-data and pending-state rows. This does not revoke an outstanding Google grant automatically; the user should remove PURGATORY from Google Account third-party connections if the account is being deleted.
 
@@ -55,8 +55,8 @@ The function uses a separate encryption secret for metrics and tokens. The OAuth
 The app includes a dedicated `privacy.html` notice and an affirmative in-app confirmation immediately before Google OAuth. Review the Google Health API Developer and User Data Policy before enabling access. The policy requires clear disclosure, user deletion controls, encryption of health data at rest and in transit, and limits use to the visible health/fitness feature. Imported health metrics are now stored in the separate encrypted server vault and are not part of browser `localStorage` or the ordinary `purgatory_state` document after legacy migration. They are returned to the authenticated browser only for display. The privacy notice explains the migration and deletion boundaries. Because health data is processed off-device, confirm the applicable Google verification and CASA assessment requirements before public use. Do not submit the integration for production verification until the storage, key-management and deletion model has been reviewed and brought into compliance.
 
 ## Behavior
-- Connect uses Google OAuth authorization code flow and requests read-only scopes.
-- The callback verifies a signed, short-lived state bound to the authenticated PURGATORY user, exchanges the code, checks users.getIdentity, and stores encrypted tokens in a private table.
+- Connect uses Google OAuth authorization-code flow with PKCE (S256), HMAC-signed one-time state, and read-only scopes.
+- The callback consumes the state nonce exactly once, checks the bound PURGATORY user, exchanges the code with the PKCE verifier, validates the Google Health identity, and stores encrypted tokens in a private table.
 - Sync imports a rolling 90-day window and refreshes access tokens on demand.
 - The UI fetches encrypted-vault records for display in browser memory; imported metrics are not written to `db.fitness`, localStorage or normal JSON backups after legacy migration.
 - Imported activities do not enter the XP ledger. Manual programme completion remains authoritative.
