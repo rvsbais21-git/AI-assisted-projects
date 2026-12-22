@@ -1084,8 +1084,65 @@ const googleHealthParams=new URLSearchParams(location.search);if(googleHealthPar
 
 document.addEventListener('change',e=>{if(e.target.matches('[data-fit-mob]')){db.fitness.mobility[e.target.dataset.fitMob]=e.target.checked;save()}});
 $('fitMigrate').onclick=fitMigrateLegacy;fitMigrateLegacy();
-$('fitExport').onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='purgatory-full-backup-'+today+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-$('fitImport').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const incoming=JSON.parse(await file.text());if(!incoming||typeof incoming!=='object'||Array.isArray(incoming)||!Array.isArray(incoming.workouts)||!incoming.daily||typeof incoming.daily!=='object'||(incoming.fitness!==undefined&&(!incoming.fitness||!Array.isArray(incoming.fitness.sessions)||!Array.isArray(incoming.fitness.ledger)||!Array.isArray(incoming.fitness.assessments))))throw Error('Unsupported or malformed PURGATORY backup.');const validText=v=>typeof v==='string'&&v.length<5000;for(const x of incoming.fitness.sessions){if(!x||!validText(x.id)||!validText(x.slot)||!validText(x.date)||typeof x.invalidated!=='boolean'||(x.distanceKm!==null&&x.distanceKm!==undefined&&(!Number.isFinite(x.distanceKm)||x.distanceKm<0)))throw Error('Invalid fitness session record.')}for(const x of incoming.fitness.assessments){if(!x||!validText(x.date)||!validText(x.version)||![x.pullups,x.pushups,x.pressReps,x.pressLoad,x.split,x.splitLoad].every(Number.isFinite)||(x.pressMethod!==undefined&&!['rep-test','e1rm'].includes(x.pressMethod))||(x.peakRank!==undefined&&x.peakRank!==null&&!['E','D','C','B','A','S'].includes(x.peakRank))||(x.bestStrengthScore!==undefined&&!Number.isFinite(x.bestStrengthScore))||(x.bestEnduranceScore!==undefined&&x.bestEnduranceScore!==null&&!Number.isFinite(x.bestEnduranceScore)))throw Error('Invalid assessment record.')}for(const x of incoming.fitness.ledger){if(!x||!validText(x.id)||!['award','reversal'].includes(x.type)||!Number.isFinite(x.xp)||x.xp<0)throw Error('Invalid XP ledger event.')}for(const x of incoming.workouts){if(!x||!validText(x.id)||!Array.isArray(x.exercises))throw Error('Invalid workout record.')}const clean=JSON.parse(JSON.stringify(incoming));clean.fitness=clean.fitness||{version:2,sessions:[],ledger:[],assessments:[],mobility:{}};if(storageRecoveryRequired){const corrupt=localStorage.getItem('purgatory-v02');if(corrupt!==null)localStorage.setItem('purgatory-v02-corrupt-backup-'+Date.now(),corrupt);storageRecoveryRequired=false}const byId=(a,b)=>[...new Map([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].map(x=>[x.id||JSON.stringify(x),x])).values()];db.workouts=byId(db.workouts,clean.workouts);for(const [d,v] of Object.entries(clean.daily)){const safe={};for(const key of ['water','protein','sleep','weight','waist','screen','sleepQuality','energy','soreness'])if(v&&v[key]!==null&&v[key]!==undefined){if(!Number.isFinite(v[key]))throw Error('Invalid daily health field.');safe[key]=v[key]}db.daily[d]={...(safe||{}),...(db.daily[d]||{})}}db.fitness={...clean.fitness,...db.fitness,sessions:byId(clean.fitness.sessions,db.fitness.sessions),ledger:byId(clean.fitness.ledger,db.fitness.ledger),assessments:byId(clean.fitness.assessments,db.fitness.assessments),mobility:{...(clean.fitness.mobility||{}),...(db.fitness.mobility||{})}};save();$('fitBackupStatus').textContent='Validated backup merged. Duplicate IDs ignored; original current records retained on collision.'}catch(error){$('fitBackupStatus').textContent='Import rejected: '+String(error.message||error)}finally{e.target.value=''}};
+$('fitExport').onclick=()=>{
+ if(hasLegacyGoogleHealthData())return alert('Google Health records are still in legacy browser storage. Sign in and open Fitness to move them into the encrypted private vault before exporting.');
+ const backup=JSON.parse(JSON.stringify(db));if(backup.fitness)delete backup.fitness.googleHealth;
+ const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='purgatory-fitness-backup-'+today+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('fitImport').onchange=async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  const incoming=JSON.parse(await file.text());
+  if(!incoming||typeof incoming!=='object'||Array.isArray(incoming)||!Array.isArray(incoming.workouts)||!incoming.daily||typeof incoming.daily!=='object'||Array.isArray(incoming.daily))throw new Error('Unsupported or malformed PURGATORY backup.');
+  const fitness=incoming.fitness&&typeof incoming.fitness==='object'?incoming.fitness:{version:2,sessions:[],ledger:[],assessments:[],mobility:{}};
+  for(const key of ['sessions','ledger','assessments'])if(fitness[key]!==undefined&&!Array.isArray(fitness[key]))throw new Error('Fitness backup contains an invalid '+key+' collection.');
+  fitness.sessions??=[];fitness.ledger??=[];fitness.assessments??=[];fitness.mobility=fitness.mobility&&typeof fitness.mobility==='object'?fitness.mobility:{};
+  const validText=v=>typeof v==='string'&&v.length>0&&v.length<5000;
+  for(const x of fitness.sessions)if(!x||!validText(x.id)||!validText(x.slot)||!FitnessCore.isValidPastDate(x.date,today)||typeof x.invalidated!=='boolean'||(x.distanceKm!==null&&x.distanceKm!==undefined&&(!Number.isFinite(x.distanceKm)||x.distanceKm<0)))throw new Error('Invalid fitness session record.');
+  for(const x of fitness.assessments){const issue=FitnessCore.validateAssessment(x,today);if(issue||!validText(x.version))throw new Error('Invalid assessment record: '+(issue||'missing version') );}
+  for(const x of fitness.ledger)if(!x||!validText(x.id)||!['award','reversal'].includes(x.type)||!Number.isFinite(x.xp)||x.xp<0||(x.type==='reversal'&&!validText(x.awardId)))throw new Error('Invalid XP ledger event.');
+  for(const x of incoming.workouts)if(!x||!validText(x.id)||!FitnessCore.isValidPastDate(x.date,today)||!Array.isArray(x.exercises)||x.exercises.some(ex=>!ex||typeof ex.name!=='string'||(ex.total!==null&&ex.total!==undefined&&(!Number.isFinite(ex.total)||ex.total<0))))throw new Error('Invalid workout record.');
+  const clean=JSON.parse(JSON.stringify(incoming)),existingFitness=db.fitness||{version:2,sessions:[],ledger:[],assessments:[],mobility:{}};
+  const mergeRecords=(current,added,label)=>{
+   const map=new Map((current||[]).map(item=>[item.id,item]));
+   for(const item of added||[]){const previous=map.get(item.id);if(previous&&!FitnessCore.same(previous,item))throw new Error('Backup conflicts with a current '+label+' record having the same ID. Export the current data and resolve that record before retrying.');if(!previous)map.set(item.id,item)}
+   return [...map.values()];
+  };
+  const daily={...(db.daily||{})};
+  for(const [date,record] of Object.entries(clean.daily)){
+   if(!FitnessCore.isValidPastDate(date,today)||!record||typeof record!=='object'||Array.isArray(record))throw new Error('Invalid daily record date or structure.');
+   const merged={...(daily[date]||{})};
+   for(const [field,value] of Object.entries(record)){
+    if(value!==null&&value!==undefined&&typeof value==='number'&&!Number.isFinite(value))throw new Error('Invalid daily health field.');
+    if(Object.prototype.hasOwnProperty.call(merged,field)&&!FitnessCore.same(merged[field],value))throw new Error('Backup conflicts with daily field "'+field+'" on '+date+'. No data was changed.');
+    merged[field]=value;
+   }
+   daily[date]=merged;
+  }
+  const workouts=mergeRecords(db.workouts,clean.workouts,'workout');
+  const sessions=mergeRecords(existingFitness.sessions,fitness.sessions,'fitness session');
+  if(FitnessCore.hasActiveSlotCollision(sessions))throw new Error('The merged backup would create multiple active sessions for one weekly slot. Resolve the duplicate slot before importing.');
+  const ledger=mergeRecords(existingFitness.ledger,fitness.ledger,'XP ledger');
+  const assessments=mergeRecords(existingFitness.assessments,fitness.assessments,'assessment');
+  const mobility={...(existingFitness.mobility||{}),...(fitness.mobility||{})};
+  let legacyHealth=fitness.googleHealth||null;
+  if(legacyHealth&&(Object.keys(legacyHealth.daily||{}).length||(legacyHealth.activities||[]).length)){
+   await googleHealthRequest('storeLocalData',{data:legacyHealth});
+  }
+  if(storageRecoveryRequired){
+   const corrupt=localStorage.getItem('purgatory-v02');
+   if(corrupt!==null)localStorage.setItem('purgatory-v02-corrupt-backup-'+Date.now(),corrupt);
+   storageRecoveryRequired=false;
+  }
+  db.workouts=workouts;db.daily=daily;
+  db.fitness={...existingFitness,...fitness,version:2,sessions,ledger,assessments,mobility};
+  delete db.fitness.googleHealth;
+  save();
+  $('fitBackupStatus').textContent='Backup validated and merged. Colliding records were rejected; Google Health metrics, if present, were moved into the encrypted server vault.';
+ }catch(error){$('fitBackupStatus').textContent='Import rejected: '+String(error.message||error)}
+ finally{e.target.value=''}
+};
 $('fitTestDate').value=$('fitDailyDate').value=today;
 
 function renderAll(){renderFitness();renderHabits();renderSubjects();renderRevisions();renderExamSchedule();renderTasks();$('workHistory').innerHTML=table(db.workouts.slice().reverse(),[['DATE',x=>fmt(x.date)],['DAY',x=>x.day],['EXERCISES',x=>x.exercises.map(e=>e.name+' ('+e.total+')').join(', ')],['NOTE',x=>x.note]]);$('problems').innerHTML=table(db.problems.slice().reverse(),[['DATE',x=>fmt(x.date)],['PROBLEM',x=>x.name],['TOPIC',x=>x.topic],['PLATFORM',x=>x.platform],['RESULT',x=>x.result]]);$('contests').innerHTML=table(db.contests.slice().reverse(),[['DATE',x=>fmt(x.date)],['CONTEST',x=>x.name],['SOLVED',x=>x.solved]]);
@@ -1095,8 +1152,32 @@ $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{document.querySele
  if(location.hash==='#fitness'){document.querySelector('#nav [data-page="fitness"]').click();}googleHealthStatus();
 document.querySelectorAll('.comic-overview [data-page]').forEach(b=>b.onclick=()=>{const target=document.querySelector('#nav [data-page="'+b.dataset.page+'"]');if(target)target.click()});
 const openPageSection=(page,sectionId)=>{const navTarget=document.querySelector('#nav [data-page="'+page+'"]');if(navTarget)navTarget.click();const section=$(sectionId);if(section){section.scrollIntoView({behavior:'smooth',block:'start'});section.focus({preventScroll:true})}};const openExamSchedule=()=>{const target=document.querySelector('#nav [data-page="academics"]');if(target)target.click();$('examSubject').focus()};const openDailyHabits=()=>openPageSection('health','dailyHabitsCard');$('overviewHabitsCard').onclick=openDailyHabits;$('overviewHabitsCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDailyHabits()}};$('nextExamCard').onclick=openExamSchedule;$('nextExamCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openExamSchedule()}};$('overviewTrainingCard').onclick=()=>openPageSection('health','sessionHistoryCard');$('overviewTrainingCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPageSection('health','sessionHistoryCard')}};$('overviewAcademicsCard').onclick=()=>openPageSection('academics','syllabusTrackerCard');$('overviewAcademicsCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPageSection('academics','syllabusTrackerCard')}};$('overviewDirectiveCard').onclick=()=>openPageSection('academics','taskLedgerCard');$('overviewDirectiveCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPageSection('academics','taskLedgerCard')}};
-$('export').onclick=()=>{let a=document.createElement('a'),blob=new Blob([JSON.stringify({version:1,data:db},null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='purgatory-backup-'+today+'.json';a.click();URL.revokeObjectURL(a.href)};
-$('import').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(confirm('Replace current data with this backup?')){db={...blank(),...(x.data||x)};save()}}catch{alert('Invalid backup file.')}e.target.value=''};
+$('export').onclick=()=>{
+ if(hasLegacyGoogleHealthData())return alert('Google Health records are still in legacy browser storage. Sign in and open Fitness to move them into the encrypted private vault before exporting.');
+ const data=JSON.parse(JSON.stringify(db));if(data.fitness)delete data.fitness.googleHealth;
+ const a=document.createElement('a'),blob=new Blob([JSON.stringify({version:2,data},null,2)],{type:'application/json'});
+ a.href=URL.createObjectURL(blob);a.download='purgatory-backup-'+today+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('import').onchange=async e=>{
+ try{
+  const file=e.target.files?.[0];if(!file)return;
+  const parsed=JSON.parse(await file.text()),incoming=parsed?.data||parsed;
+  if(!incoming||typeof incoming!=='object'||Array.isArray(incoming)||!Array.isArray(incoming.workouts)||!incoming.daily||typeof incoming.daily!=='object'||Array.isArray(incoming.daily))throw new Error('Invalid PURGATORY backup structure.');
+  const safe=normalizeState(incoming);
+  for(const workout of safe.workouts)if(!workout||typeof workout.id!=='string'||!FitnessCore.isValidPastDate(workout.date,today)||!Array.isArray(workout.exercises))throw new Error('Backup contains an invalid workout.');
+  for(const [date,record] of Object.entries(safe.daily))if(!FitnessCore.isValidPastDate(date,today)||!record||typeof record!=='object'||Array.isArray(record))throw new Error('Backup contains an invalid daily record.');
+  for(const assessment of safe.fitness.assessments){const issue=FitnessCore.validateAssessment(assessment,today);if(issue)throw new Error(issue)}
+  for(const session of safe.fitness.sessions)if(!session||typeof session.id!=='string'||!FitnessCore.isValidPastDate(session.date,today)||typeof session.invalidated!=='boolean')throw new Error('Backup contains an invalid fitness session.');
+  if(FitnessCore.hasActiveSlotCollision(safe.fitness.sessions))throw new Error('Backup contains duplicate active weekly training slots.');
+  if(!confirm('Replace all current local PURGATORY data with this validated backup? Export the current copy first if you may need it.'))return;
+  if(safe.fitness.googleHealth&&(Object.keys(safe.fitness.googleHealth.daily||{}).length||(safe.fitness.googleHealth.activities||[]).length)){
+   await googleHealthRequest('storeLocalData',{data:safe.fitness.googleHealth});
+  }
+  delete safe.fitness.googleHealth;
+  db=safe;save();
+ }catch(error){alert('Backup import rejected: '+String(error.message||error))}
+ finally{e.target.value=''}
+};
 $('reset').onclick=()=>{if(confirm('Delete all PURGATORY data in this browser?')){db=blank();save()}};
 
 const RESOURCE_DB='purgatory-resources-v1';
