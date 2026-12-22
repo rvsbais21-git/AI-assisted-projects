@@ -41,11 +41,13 @@ create table if not exists public.purgatory_google_health_oauth_states (
   user_id uuid not null references auth.users(id) on delete cascade,
   expires_at timestamptz not null,
   used_at timestamptz,
+  code_verifier text,
   created_at timestamptz not null default now()
 );
 alter table public.purgatory_google_health_oauth_states enable row level security;
 revoke all on public.purgatory_google_health_oauth_states from public, anon, authenticated;
 grant all on public.purgatory_google_health_oauth_states to service_role;
+alter table public.purgatory_google_health_oauth_states add column if not exists code_verifier text;
 create index if not exists purgatory_google_health_oauth_expiry_idx
   on public.purgatory_google_health_oauth_states(expires_at);
 
