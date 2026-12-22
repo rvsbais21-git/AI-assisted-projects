@@ -698,7 +698,11 @@ Deno.serve(async (request: Request) => {
           await accessFor(userId, true)
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Google authorization could not be verified.'
-          if (!message.toLowerCase().includes('revoked') && !message.toLowerCase().includes('expired')) throw error
+          if (message.toLowerCase().includes('revoked') || message.toLowerCase().includes('expired') || message.toLowerCase().includes('no refresh token')) {
+            await saveConnection(userId, { last_error: 'invalid_grant' })
+          } else {
+            throw error
+          }
         }
         row = await connectionFor(userId)
       }
