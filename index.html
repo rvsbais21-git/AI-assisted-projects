@@ -996,34 +996,91 @@ async function googleHealthRequest(action,extra={}){
  if(!cloudClient)throw new Error('PURGATORY cloud authentication is not initialised.');
  const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
  const access=data.session?.access_token;if(!access)throw new Error('Sign in to PURGATORY under Data → Cloud Synchronisation first.');
- const response=await fetch(SUPABASE_URL+'/functions/v1/google-health',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+access},body:JSON.stringify({action,...extra})});
- const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Google Health request failed ('+response.status+').');return result;
+ const response=await fetch(SUPABASE_URL+'/functions/v1/google-health',{
+  method:'POST',
+  headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+access},
+  body:JSON.stringify({action,...extra})
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error||'Google Health request failed ('+response.status+').');
+ return result;
 }
 function renderGoogleHealth(){
- const f=db.fitness.googleHealth||{},daily=f.daily||{},activities=Array.isArray(f.activities)?f.activities:[];
+ const f=googleHealthView||{},daily=f.daily||{},activities=Array.isArray(f.activities)?f.activities:[];
  const days=Object.keys(daily).sort().reverse().slice(0,7);
- $('googleHealthData').innerHTML=days.length?'<div class="task"><b>Imported daily metrics · latest 7 days</b></div>'+days.map(day=>{const x=daily[day];return '<div class="task">'+esc(day)+' · '+(x.steps!=null?Math.round(x.steps).toLocaleString()+' steps · ':'')+(x.distanceMeters!=null?(x.distanceMeters/1000).toFixed(2)+' km · ':'')+(x.sleepMinutes!=null?(x.sleepMinutes/60).toFixed(1)+' h sleep · ':'')+(x.weightKg!=null?x.weightKg.toFixed(1)+' kg · ':'')+(x.restingHeartRate!=null?Math.round(x.restingHeartRate)+' bpm resting HR':'')+'</div>'}).join(''):'<div class="empty">No Google Health records imported yet.</div>';
- $('googleHealthData').innerHTML+='<div class="note">'+activities.length+' imported exercise sessions · '+(f.syncedAt?'Last local import '+esc(new Date(f.syncedAt).toLocaleString()):'No import timestamp')+'</div>';
+ $('googleHealthData').innerHTML=days.length
+  ?'<div class="task"><b>Encrypted server import · latest 7 days</b></div>'+days.map(day=>{const x=daily[day]||{};return '<div class="task">'+esc(day)+' · '+(x.steps!=null?Math.round(x.steps).toLocaleString()+' steps · ':'')+(x.distanceMeters!=null?(x.distanceMeters/1000).toFixed(2)+' km · ':'')+(x.sleepMinutes!=null?(x.sleepMinutes/60).toFixed(1)+' h sleep · ':'')+(x.weightKg!=null?Number(x.weightKg).toFixed(1)+' kg · ':'')+(x.restingHeartRate!=null?Math.round(x.restingHeartRate)+' bpm resting HR':'')+'</div>'}).join('')
+  :'<div class="empty">No Google Health records imported yet.</div>';
+ $('googleHealthData').innerHTML+='<div class="note">'+activities.length+' imported exercise sessions · '+(f.syncedAt?'Last sync '+esc(new Date(f.syncedAt).toLocaleString()):'No import timestamp')+' · Data is encrypted in the private server vault and excluded from browser backups.</div>';
+}
+function hasLegacyGoogleHealthData(){
+ const data=db.fitness?.googleHealth;
+ return Boolean(data&&(Object.keys(data.daily||{}).length||(data.activities||[]).length));
 }
 async function googleHealthStatus(){
  const status=$('googleHealthStatus'),connect=$('googleHealthConnect'),sync=$('googleHealthSync'),disconnect=$('googleHealthDisconnect');
  try{
-  if(!cloudClient){status.textContent='PURGATORY SIGN-IN REQUIRED';connect.disabled=true;sync.disabled=true;disconnect.disabled=true;return}
+  if(!cloudClient){status.textContent='PURGATORY SIGN-IN REQUIRED';connect.disabled=true;sync.disabled=true;disconnect.disabled=true;renderGoogleHealth();return}
   const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
-  if(!data.session){status.textContent='PURGATORY SIGN-IN REQUIRED';connect.disabled=true;sync.disabled=true;disconnect.disabled=true;$('googleHealthMessage').textContent='Sign in to PURGATORY cloud sync under Data before connecting.';return}
-  connect.disabled=false;
+  if(!data.session){status.textContent='PURGATORY SIGN-IN REQUIRED';connect.disabled=true;sync.disabled=true;disconnect.disabled=true;$('googleHealthMessage').textContent='Sign in to PURGATORY under Data before accessing the encrypted health vault.';renderGoogleHealth();return}
   const s=await googleHealthRequest('status');
-  status.textContent=s.connected?'CONNECTED':'NOT CONNECTED';
-  sync.disabled=!s.connected;disconnect.disabled=!s.connected;
-  $('googleHealthMessage').textContent=s.connected?'Connected '+(s.connectedAt?new Date(s.connectedAt).toLocaleString():'')+' · Last server sync '+(s.lastSyncAt?new Date(s.lastSyncAt).toLocaleString():'not yet synced')+'.':'Connect your Google Health account. Your Google Health profile must first be linked in the Google Health mobile app.';
- }catch(e){status.textContent='STATUS UNAVAILABLE';$('googleHealthMessage').textContent=e.message;connect.disabled=!cloudUser;sync.disabled=true;disconnect.disabled=true}
+  if(hasLegacyGoogleHealthData()){
+   $('googleHealthMessage').textContent='Moving previously imported health records into the encrypted private vault…';
+   await googleHealthRequest('storeLocalData',{data:db.fitness.googleHealth});
+   delete db.fitness.googleHealth;
+   save();
+  }
+  googleHealthView=await googleHealthRequest('data');
+  status.textContent=s.connected?'CONNECTED':s.authorizationNeedsReconnect?'RECONNECT REQUIRED':'NOT CONNECTED';
+  connect.disabled=false;sync.disabled=!s.connected;disconnect.disabled=!s.connected;
+  if(s.authorizationNeedsReconnect)$('googleHealthMessage').textContent='Google authorization was revoked or expired. Reconnect to resume imports. Previously imported records remain encrypted in the private vault.';
+  else if(s.connected)$('googleHealthMessage').textContent='Connected '+(s.connectedAt?new Date(s.connectedAt).toLocaleString():'')+' · Last sync '+(s.lastSyncAt?new Date(s.lastSyncAt).toLocaleString():'not yet synced')+'. Imported health data is encrypted server-side and is not copied into localStorage or general cloud backups.';
+  else $('googleHealthMessage').textContent='Not connected. Link your personal Google Account in the Google Health mobile app, then connect here. '+(Object.keys(googleHealthView.daily||{}).length?'Previously imported records are retained in the encrypted vault.':'');
+ }catch(e){
+  status.textContent='STATUS UNAVAILABLE';$('googleHealthMessage').textContent=e.message+' Imported legacy records, if any, have been left untouched.';
+  connect.disabled=!cloudUser;sync.disabled=true;disconnect.disabled=true;
+ }
  renderGoogleHealth();
 }
-$('googleHealthConnect').onclick=async()=>{if(!confirm('PURGATORY will request read-only access to your steps, distance, exercise sessions, sleep, weight and daily resting heart rate. Data is imported into this browser; if you enable PURGATORY cloud sync, it is also stored in your private Supabase account. It is used only to display and analyse your health and fitness history. It does not award XP or complete workouts. You can disconnect Google access and separately delete imported records. Read the Privacy Notice before continuing. Continue to Google consent?'))return;const b=$('googleHealthConnect');b.disabled=true;$('googleHealthMessage').textContent='Preparing secure Google authorization…';try{const r=await googleHealthRequest('start');location.assign(r.authorizationUrl)}catch(e){$('googleHealthMessage').textContent=e.message;b.disabled=false}};
-$('googleHealthSync').onclick=async()=>{const b=$('googleHealthSync');b.disabled=true;$('googleHealthMessage').textContent='Importing Google Health data…';try{const r=await googleHealthRequest('sync');db.fitness.googleHealth=db.fitness.googleHealth||{daily:{},activities:[]};const gh=db.fitness.googleHealth;gh.daily={...(gh.daily||{})};for(const [day,values] of Object.entries(r.daily))gh.daily[day]={...(gh.daily[day]||{}),...values};const byId=new Map([...(gh.activities||[]),...(r.activities||[])].map(x=>[x.id,x]));gh.activities=[...byId.values()].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));gh.syncedAt=r.syncedAt;gh.deletedAt=null;gh.range={from:r.from,to:r.to};save();$('googleHealthMessage').textContent='Imported '+Object.keys(r.daily).length+' daily records and '+r.activities.length+' exercise sessions ('+r.from+' to '+r.to+'). No XP was awarded.';await googleHealthStatus();if((r.unavailableTypes||[]).length)$('googleHealthMessage').textContent+=' Some categories were skipped because their read-only permission was not granted: '+r.unavailableTypes.join(', ')+'. Reconnect and allow those permissions to import them.'}catch(e){$('googleHealthMessage').textContent='Sync failed: '+e.message}finally{b.disabled=false}};
-$('googleHealthDelete').onclick=()=>{if(!confirm('Delete all Google Health records imported into this PURGATORY dataset? This does not delete records from Google Health.'))return;db.fitness.googleHealth={daily:{},activities:[],deletedAt:new Date().toISOString(),syncedAt:null,range:null};save();$('googleHealthMessage').textContent='Imported Google Health records deleted from this PURGATORY dataset.';renderGoogleHealth()};
-$('googleHealthDisconnect').onclick=async()=>{if(!confirm('Disconnect Google Health and delete the stored Google OAuth tokens? Previously imported local records will be retained.'))return;const b=$('googleHealthDisconnect');b.disabled=true;try{await googleHealthRequest('disconnect');$('googleHealthMessage').textContent='Google Health disconnected. Previously imported records remain in PURGATORY.';await googleHealthStatus()}catch(e){$('googleHealthMessage').textContent=e.message;b.disabled=false}};
-const googleHealthParams=new URLSearchParams(location.search);if(googleHealthParams.has('googleHealth')){const result=googleHealthParams.get('googleHealth');$('googleHealthMessage').textContent=result==='connected'?'Google Health connected. Sync the last 90 days to import your data.':result==='denied'?'Google Health access was declined.':decodeURIComponent(googleHealthParams.get('message')||'Google Health connection failed.');history.replaceState({},'',location.pathname+'#fitness')}
+$('googleHealthConnect').onclick=async()=>{
+ if(!confirm('PURGATORY requests read-only access to steps, distance, exercise, sleep, weight and resting heart rate. Imported records are encrypted in a private Supabase vault, separate from your browser data and ordinary backups. They are used only in the Fitness dashboard and never award XP or complete workouts. You can disconnect access and separately delete imported records. Read the Privacy Notice before continuing. Continue to Google consent?'))return;
+ const button=$('googleHealthConnect');button.disabled=true;$('googleHealthMessage').textContent='Preparing secure Google authorization…';
+ try{const response=await googleHealthRequest('start');location.assign(response.authorizationUrl)}
+ catch(error){$('googleHealthMessage').textContent=error.message;button.disabled=false}
+};
+$('googleHealthSync').onclick=async()=>{
+ const button=$('googleHealthSync');button.disabled=true;$('googleHealthMessage').textContent='Importing and encrypting Google Health data…';
+ try{
+  const response=await googleHealthRequest('sync',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'});
+  googleHealthView={daily:response.daily||{},activities:response.activities||[],syncedAt:response.syncedAt||null,range:response.range||{from:response.from,to:response.to}};
+  renderGoogleHealth();
+  $('googleHealthMessage').textContent='Imported '+Object.keys(response.daily||{}).length+' daily records and '+(response.activities||[]).length+' exercise sessions ('+response.from+' to '+response.to+'). Data is encrypted in the private server vault. No XP was awarded.';
+  if((response.unavailableTypes||[]).length)$('googleHealthMessage').textContent+=' Categories not granted: '+response.unavailableTypes.join(', ')+'. Reconnect and grant those read-only permissions to import them.';
+ }catch(error){$('googleHealthMessage').textContent='Sync failed: '+error.message}
+ finally{button.disabled=false}
+};
+$('googleHealthDelete').onclick=async()=>{
+ if(!confirm('Permanently delete all Google Health records imported into PURGATORY? This does not delete records from Google Health.'))return;
+ const button=$('googleHealthDelete');button.disabled=true;
+ try{
+  await googleHealthRequest('deleteData');
+  if(db.fitness?.googleHealth){delete db.fitness.googleHealth;save()}
+  googleHealthView={daily:{},activities:[],syncedAt:null,range:null};
+  $('googleHealthMessage').textContent='Imported Google Health records deleted from the encrypted server vault.';
+  renderGoogleHealth();
+ }catch(error){$('googleHealthMessage').textContent='Deletion failed: '+error.message}
+ finally{button.disabled=false}
+};
+$('googleHealthDisconnect').onclick=async()=>{
+ if(!confirm('Revoke Google authorization and remove the stored OAuth tokens? Imported records will remain in the encrypted vault.'))return;
+ const button=$('googleHealthDisconnect');button.disabled=true;
+ try{
+  await googleHealthRequest('disconnect');
+  $('googleHealthMessage').textContent='Google authorization revoked and tokens deleted. Previously imported records remain encrypted.';
+  await googleHealthStatus();
+ }catch(error){$('googleHealthMessage').textContent='Disconnect failed: '+error.message+' Stored credentials were retained when revocation was not confirmed.';button.disabled=false}
+};
+const googleHealthParams=new URLSearchParams(location.search);if(googleHealthParams.has('googleHealth')){const result=googleHealthParams.get('googleHealth');$('googleHealthMessage').textContent=result==='connected'?'Google Health connected. Sync the last 90 days to import your data.':result==='denied'?'Google Health access was declined.':result==='account_not_linked'?'Your Google Account is not linked to Google Health. Open the Google Health mobile app, complete account setup, and reconnect.':'Google Health connection failed. Check the Google Cloud and Supabase configuration, then try again.';history.replaceState({},'',location.pathname+'#fitness')}
 
 document.addEventListener('change',e=>{if(e.target.matches('[data-fit-mob]')){db.fitness.mobility[e.target.dataset.fitMob]=e.target.checked;save()}});
 $('fitMigrate').onclick=fitMigrateLegacy;fitMigrateLegacy();
