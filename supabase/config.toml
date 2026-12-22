@@ -4,3 +4,7 @@ project_id = "dfqbdopeprehdkxurqgp"
 # OAuth discovery must be reachable before the MCP user's access token is present.
 # The Edge Function enforces the signed-in user token and Supabase RLS itself.
 verify_jwt = false
+
+[functions.google-health]
+# OAuth callback is public; the function validates signed state and authenticates all non-callback actions itself.
+verify_jwt = false

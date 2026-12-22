@@ -507,7 +507,7 @@ h1{font:900 clamp(42px,5vw,72px) 'Bebas Neue',Impact,sans-serif;letter-spacing:1
 .today-task-number{display:inline-block;min-width:20px;color:#ff7188;font:800 12px 'DM Mono';flex-shrink:0}
 .daily-goal-heading.ceiling,.today-goal-heading.ceiling{border-left-color:#8d9fe8;color:#aebaff}
 </style>
-</head><body><div class="shell"><aside class="side"><div class="brand">PURGATORY<span>.</span></div><div class="tag">PERSONAL OPERATING SYSTEM / 001</div><nav id="nav"><button class="active" data-page="overview"><b>00</b>Overview</button><button data-page="health"><b>01</b>Health</button><button data-page="academics"><b>02</b>Academics</button><button data-page="dsa"><b>03</b>DSA</button><button data-page="analytics"><b>04</b>Analytics</button><button data-page="settings"><b>05</b>Data</button></nav><div class="sidefoot">LOCAL BUILD // V0.2<br>DISCIPLINE IS A PRACTICE.<br>DATA STAYS IN THIS BROWSER.</div></aside><main class="main" data-active-page="overview"><header class="top"><div><div class="eyebrow" id="crumb">SYSTEM / OVERVIEW</div><h1 id="title">Command Center</h1></div><div class="date" id="date"></div></header>
+</head><body><div class="shell"><aside class="side"><div class="brand">PURGATORY<span>.</span></div><div class="tag">PERSONAL OPERATING SYSTEM / 001</div><nav id="nav"><button class="active" data-page="overview"><b>00</b>Overview</button><button data-page="health"><b>01</b>Health</button><button data-page="academics"><b>02</b>Academics</button><button data-page="dsa"><b>03</b>DSA</button><button data-page="analytics"><b>04</b>Analytics</button><button data-page="settings"><b>05</b>Data</button><button data-page="fitness"><b>06</b>Fitness</button></nav><div class="sidefoot">LOCAL BUILD // V0.2<br>DISCIPLINE IS A PRACTICE.<br>DATA STAYS IN THIS BROWSER.</div></aside><main class="main" data-active-page="overview"><header class="top"><div><div class="eyebrow" id="crumb">SYSTEM / OVERVIEW</div><h1 id="title">Command Center</h1></div><div class="date" id="date"></div></header>
 <section id="overview" class="page">
 <div class="comic-overview">
   <div class="comic-stats">
@@ -585,24 +585,59 @@ h1{font:900 clamp(42px,5vw,72px) 'Bebas Neue',Impact,sans-serif;letter-spacing:1
 <section id="academics" class="page hidden"><div class="head"><h2>Academic campaign</h2><span class="pill">SYLLABUS / EXECUTION</span></div><div class="grid"><div class="card s4"><h2 class="paneltitle">Add subject</h2><div class="form"><label>Subject<input class="field" id="subName"></label><label>Exam date<input class="field" id="subExam" type="date"></label></div><button class="btn primary" id="addSubject">ADD SUBJECT</button><hr style="border-color:var(--line);margin:18px 0"><h2 class="paneltitle">Add subtopic</h2><div class="form"><label>Subject<select class="field" id="topicSubject"></select></label><label>Module name<input class="field" id="topicModule" placeholder="e.g. Linear Algebra"></label><label>Subtopic<input class="field" id="topicName"></label></div><button class="btn" id="addTopic">ADD SUBTOPIC</button></div><div class="card s8" id="syllabusTrackerCard" tabindex="-1"><h2 class="paneltitle">Syllabus tracker</h2><div id="subjects"></div></div><div class="card s12"><h2 class="paneltitle">Exam schedule</h2><p class="note">Assign or update an exam date for any subject. Your nearest upcoming exam appears on Overview.</p><div class="form"><label>Subject<select class="field" id="examSubject"></select></label><label>Exam date<input class="field" id="examDate" type="date"></label><div style="display:flex;align-items:end"><button class="btn primary" id="saveExam">SAVE EXAM DATE</button></div></div><div id="examList"><div class="empty">No exams scheduled.</div></div></div><div class="card s4"><h2 class="paneltitle">Add daily task</h2><div class="form"><label>Task<input class="field" id="taskName"></label><label>Subject<select class="field" id="taskSubject"></select></label><label>Date<input class="field" type="date" id="taskDate"></label><label>Daily goal<select class="field" id="taskLevel"><option value="floor">Floor — minimum target</option><option value="ceiling">Ceiling — stretch target</option></select></label></div><button class="btn primary" id="addTask">ADD TASK</button></div><div class="card s8" id="taskLedgerCard" tabindex="-1"><h2 class="paneltitle">Task ledger</h2><div id="tasks"></div></div><div class="card s12" id="googleCalendarCard"><h2 class="paneltitle">Google Calendar Sync</h2><p class="note">Connect your Google account to create or update all-day events for scheduled revisions. Access tokens remain in memory and are not saved by PURGATORY.</p><label>Google OAuth Client ID<input class="field" id="calendarClientId" type="text" autocomplete="off" placeholder="Paste your Web application client ID"></label><p class="note">Use the OAuth client ID ending in <code>.apps.googleusercontent.com</code>. In Google Cloud, add <code>https://rvsbais21-git.github.io</code> as an authorized JavaScript origin. A Calendar embed URL is not an OAuth client ID.</p><div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" id="connectGoogleCalendar" type="button">CONNECT &amp; SYNC</button><button class="btn" id="syncGoogleCalendar" type="button">SYNC AGAIN</button></div><p class="note" id="calendarSyncStatus" aria-live="polite">Not connected. Add your OAuth Client ID to begin.</p></div><div class="card s12" id="revisionWindowCard"><h2 class="paneltitle">Spaced Revision</h2><p class="note">Mark a module complete to schedule revisions after 1, 7, 14 and 30 days. Revision records are stored in this browser.</p><div id="revisionList"><div class="empty">No modules scheduled for revision yet.</div></div></div><div class="card s12"><h2 class="paneltitle">Resources — Academics</h2><p class="note">Keep lecture PDFs, notes, reference documents, and useful links here. PDFs stay in this browser and can also be copied to your private cloud after you enable cloud sync.</p><div class="form"><label>Resource title<input class="field" id="academicResourceTitle" placeholder="e.g. Physics Module 2 notes"></label><label>PDF file<input class="field" id="academicResourceFile" type="file" accept="application/pdf"></label><label>Or resource link<input class="field" id="academicResourceUrl" type="url" placeholder="https://…"></label></div><div class="row"><button class="btn primary" id="addAcademicResource">ADD RESOURCE</button></div><div id="academicResourceList" style="margin-top:14px"><div class="empty">Loading resources…</div></div></div></div></section>
 <section id="dsa" class="page hidden"><div class="head"><h2>Problem-solving ledger</h2><span class="pill">DSA / CONTESTS</span></div><div class="grid"><div class="card s6"><h2 class="paneltitle">Log problem</h2><div class="form"><label>Problem<input class="field" id="pName"></label><label>Topic<input class="field" id="pTopic"></label><label>Platform<input class="field" id="pPlatform"></label><label>Result<select class="field" id="pResult"><option>Solved independently</option><option>Solved with hints</option><option>Editorial / solution</option><option>Attempted</option></select></label><label>Date<input class="field" id="pDate" type="date"></label></div><button class="btn primary" id="addProblem">LOG PROBLEM</button></div><div class="card s6"><h2 class="paneltitle">Log contest</h2><div class="form"><label>Contest<input class="field" id="cName"></label><label>Problems solved<input class="field" id="cSolved" type="number"></label><label>Date<input class="field" id="cDate" type="date"></label></div><button class="btn primary" id="addContest">LOG CONTEST</button></div><div class="card s12"><h2 class="paneltitle">Problem history</h2><div id="problems"></div></div><div class="card s12"><h2 class="paneltitle">Contest history</h2><div id="contests"></div></div><div class="card s12"><h2 class="paneltitle">Resources — DSA</h2><p class="note">Keep topic notes, problem sheets, editorials, and reference links here. Stored only in this browser.</p><div class="form"><label>Resource title<input class="field" id="dsaResourceTitle" placeholder="e.g. Binary search patterns"></label><label>PDF file<input class="field" id="dsaResourceFile" type="file" accept="application/pdf"></label><label>Or resource link<input class="field" id="dsaResourceUrl" type="url" placeholder="https://…"></label></div><div class="row"><button class="btn primary" id="addDsaResource">ADD RESOURCE</button></div><div id="dsaResourceList" style="margin-top:14px"><div class="empty">Loading resources…</div></div></div></div></section>
 <section id="analytics" class="page hidden"><div class="head"><h2>Trend analysis</h2><span class="pill">RECORDED DATA</span></div><div class="grid"><div class="card s6"><h2 class="paneltitle">Training volume</h2><div id="trainingStats"></div></div><div class="card s6"><h2 class="paneltitle">Sleep history</h2><div id="sleepStats"></div></div><div class="card s6"><h2 class="paneltitle">Weight history</h2><div id="weightStats"></div></div><div class="card s6 module-divider-card"><h2 class="paneltitle">Module date divider</h2><p class="note">Split an inclusive date range into equal study periods. Extra days go to the earliest modules.</p><div class="module-divider-controls"><label>START DATE<input class="field" type="date" id="moduleStartDate"></label><label>END DATE<input class="field" type="date" id="moduleEndDate"></label><label>NUMBER OF MODULES<input class="field" type="number" id="moduleCount" min="1" max="100" step="1" placeholder="e.g. 5"></label></div><button class="btn primary" id="divideModules" type="button">DIVIDE DATE RANGE</button><div id="moduleDividerResult" aria-live="polite"><div class="empty">Enter a date range and number of modules to generate a rough schedule.</div></div></div><div class="card s12 academic-progress-card"><h2 class="paneltitle">Syllabus completion</h2><div id="academicStats" class="academic-progress-chart"></div></div></div><div class="card s12 exercise-progress-card"><div class="exercise-progress-heading"><div><h2 class="paneltitle">Exercise progression</h2><p class="note">Weekly best performance from your saved workout sessions.</p></div><div class="exercise-progress-controls"><label>EXERCISE<select class="field" id="progressExercise"></select></label><label>METRIC<select class="field" id="progressMetric"><option value="reps">Reps</option><option value="load">Load</option></select></label></div></div><div id="exerciseProgressChart"><div class="empty">Save workout sessions to start tracking progression.</div></div><p class="note">Each point represents the highest recorded value for that exercise in that calendar week. Hover over a point to view its exact value. For load tracking, use consistent units (for example, kg) in the Health log.</p></div></section>
+<section id="fitness" class="page hidden">
+<div class="head"><h2>Fitness system</h2><span class="pill">TRAINING / ASSESSMENT / PROGRESSION</span></div>
+<div class="grid">
+<div class="card s4"><span class="label">PLAYER LEVEL</span><div class="metric" id="fitLevel">1</div><div class="sub" id="fitXpText">0 XP</div></div>
+<div class="card s4"><span class="label">WEEKLY XP</span><div class="metric" id="fitWeekXp">0 / 600</div></div>
+<div class="card s4"><span class="label">CURRENT RANK</span><div class="metric" id="fitRank">PROVISIONAL</div><div class="sub" id="fitRankText">Awaiting qualifying assessments</div></div>
+<div class="card s12"><h2 class="paneltitle">Weekly programme</h2><p class="note">Four lifting sessions and one main run. Optional second run earns no XP but contributes to endurance. Each planned session can award 120 XP, maximum 600 per week.</p><div id="fitSchedule"></div></div>
+<div class="card s6"><h2 class="paneltitle">Link a completed workout</h2><p class="note">Start from a slot template to prefill the named primary exercises in Health. Record the workout there once, then link it here. Each named primary requires at least two logged sets.</p><button class="btn" id="fitStartTemplate">START SELECTED SLOT IN HEALTH</button>
+<div class="form"><label>Training slot<select id="fitSlot" class="field"><option value="push-a">Push A · Monday</option><option value="pull-a">Pull A · Tuesday</option><option value="legs">Legs + Core · Wednesday</option><option value="upper-b">Upper B · Friday</option><option value="main-run">Main run · Saturday</option><option value="optional-run">Optional run · no XP</option></select></label><label>Saved source workout<select id="fitSource" class="field"></select></label><label>Run distance (km; running only)<input id="fitDistance" class="field" type="number" min="0" max="100" step=".01"></label><p class="note">For a qualifying run, record an exercise named Running, Jogging or Treadmill with its duration measured in minutes; also enter distance and confirm continuous conversational pace.</p></div><label class="task"><input id="fitConversational" type="checkbox"> Continuous conversational-pace run, without walking (qualifies for Endurance)</label><button class="btn primary" id="fitLink">LINK WORKOUT</button><div class="note" id="fitLinkStatus" role="status"></div></div>
+<div class="card s6"><h2 class="paneltitle">Training ledger</h2><div id="fitHistory"></div></div>
+<div class="card s12"><h2 class="paneltitle">Physical assessment</h2><p class="note">Endurance uses the longest conversational-pace distance completed at least twice in the preceding eight weeks. Runs must be continuous, without walking. Until a distance has been completed twice, Endurance and overall rank remain provisional. Keep equipment, movement standard and test conditions consistent.</p>
+<div class="form"><label>Date<input id="fitTestDate" class="field" type="date"></label><label>Pull-ups<input id="fitPull" class="field" type="number" min="0" max="100"></label><label>Push-ups<input id="fitPush" class="field" type="number" min="0" max="150"></label><label>Overhead press reps<input id="fitPressReps" class="field" type="number" min="0" max="100"></label><label>Press load per hand (kg)<input id="fitPressLoad" class="field" type="number" min="0" step=".5" value="10"></label><label>Split squat weaker-leg reps<input id="fitSplit" class="field" type="number" min="0" max="100"></label><label>Split squat load per hand (kg)<input id="fitSplitLoad" class="field" type="number" min="0" step=".5" value="10"></label><label>Test version<input id="fitVersion" class="field" value="fitness-v1"></label></div>
+<p class="note">At 10 kg per hand, use the rep test. If you later have heavier dumbbells and exceed 12 clean reps at 10 kg, the press switches to e1RM per hand: W × (1 + reps / 30), scored against 0, 14, 18, 24 and 30 kg per hand.</p>
+<button class="btn primary" id="fitAssess">SAVE ASSESSMENT</button><div id="fitAssessment"></div><div id="fitAssessmentHistory"></div></div>
+<div class="card s6"><h2 class="paneltitle">Mobility milestones</h2><p class="note">Independent milestones; they do not gate rank.</p><div id="fitMobility"></div></div>
+<div class="card s6"><h2 class="paneltitle">Fitness daily record</h2><p class="note">Uses the existing daily record. Saving Fitness values merges them with weight, waist, screen time and other existing fields.</p><div class="form"><label>Date<input id="fitDailyDate" class="field" type="date"></label><label>Protein (g)<input id="fitProtein" class="field" type="number" min="0"></label><label>Water (L)<input id="fitWater" class="field" type="number" min="0" step=".1"></label><label>Sleep (hours)<input id="fitSleep" class="field" type="number" min="0" max="24" step=".1"></label><label>Sleep quality (1–5)<input id="fitSleepQ" class="field" type="number" min="1" max="5"></label><label>Energy (1–5)<input id="fitEnergy" class="field" type="number" min="1" max="5"></label><label>Soreness (1–5)<input id="fitSoreness" class="field" type="number" min="1" max="5"></label></div><button class="btn primary" id="fitDailySave">MERGE DAILY RECORD</button><div id="fitDailyHistory"></div></div>
+<div class="card s12" id="googleHealthCard"><h2 class="paneltitle">Google Health connection</h2><p class="note">Import read-only activity, sleep, weight and resting-heart-rate data from your Google Health account. Imported records stay separate from manual entries and never award XP or complete a training slot. Google Health data is stored in this browser and, when PURGATORY cloud sync is enabled, in your private cloud dataset. Disconnect revokes Google access but retains previously imported records.</p><div class="row"><span class="pill" id="googleHealthStatus">NOT CONNECTED</span><button class="btn primary" id="googleHealthConnect" type="button">CONNECT GOOGLE HEALTH</button><button class="btn" id="googleHealthSync" type="button" disabled>SYNC LAST 90 DAYS</button><button class="btn" id="googleHealthDisconnect" type="button" disabled>DISCONNECT</button><button class="btn" id="googleHealthDelete" type="button">DELETE IMPORTED DATA</button><a class="btn" href="./privacy.html" target="_blank" rel="noopener">PRIVACY NOTICE</a></div><p class="note" id="googleHealthMessage" role="status">Sign in to PURGATORY cloud sync before connecting Google Health.</p><div id="googleHealthData"></div></div>
+ <div class="card s12"><h2 class="paneltitle">Fitness data migration & backup</h2><p class="note">Fitness records live inside purgatory-v02 and participate in cloud sync. This focused backup includes workouts, daily health fields and Fitness records; use Data Custody for a full PURGATORY backup.</p><div class="row"><button class="btn" id="fitMigrate">RETRY LEGACY MIGRATION</button><button class="btn" id="fitExport">EXPORT FITNESS + WORKOUT BACKUP</button><label class="btn">IMPORT FITNESS + WORKOUT BACKUP<input id="fitImport" type="file" accept="application/json" hidden></label></div><div class="note" id="fitBackupStatus" role="status"></div></div>
+</div></section>
 <section id="settings" class="page hidden"><div class="head"><h2>Data custody</h2><span class="pill">LOCAL + CLOUD</span></div><div class="grid"><div class="card s6"><h2 class="paneltitle">Backup / restore</h2><p class="note">Export your data regularly. Import replaces the current browser dataset after confirmation.</p><div class="row"><button class="btn primary" id="export">EXPORT JSON</button><label class="btn">IMPORT JSON<input id="import" type="file" accept="application/json" hidden></label></div></div><div class="card s6"><h2 class="paneltitle">Reset local data</h2><p class="note">This permanently deletes records stored in this browser.</p><button class="btn" id="reset">RESET ALL DATA</button></div><div class="card s12"><h2 class="paneltitle">Storage status</h2><div class="metric" id="recordCount">0</div><p class="note">Browser data is stored locally. Optional cloud sync is available after sign-in; this is not end-to-end encryption. Clearing browser storage can delete the local copy.</p></div><div class="card s12" id="cloudSyncCard"><h2 class="paneltitle">CLOUD SYNCHRONISATION</h2><p class="note">Sign in to connect this browser to your private PURGATORY cloud account. Your current browser data remains local until you explicitly choose how to initialise the cloud copy.</p><div id="cloudAuthForm" class="form"><label>EMAIL<input class="field" id="cloudEmail" type="email" autocomplete="email" placeholder="you@example.com"></label><label>PASSWORD<input class="field" id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password"></label><div class="row" style="align-items:end"><button class="btn primary" id="cloudSignIn">SIGN IN</button><button class="btn" id="cloudSignUp">CREATE ACCOUNT</button><button class="btn" id="cloudForgotPassword" type="button">FORGOT PASSWORD?</button></div></div><div id="cloudRecoveryForm" style="display:none;margin-top:12px"><h3 class="paneltitle">RESET PASSWORD</h3><p class="note">Choose a new password for your PURGATORY cloud account.</p><div class="form"><label>NEW PASSWORD<input class="field" id="cloudNewPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label><label>CONFIRM NEW PASSWORD<input class="field" id="cloudConfirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter password"></label></div><div class="row"><button class="btn primary" id="cloudUpdatePassword" type="button">UPDATE PASSWORD</button><button class="btn" id="cloudCancelRecovery" type="button">BACK TO SIGN IN</button></div></div><div class="row" style="margin:10px 0"><span class="pill" id="cloudAuthStatus">NOT CONNECTED</span><span class="note" id="cloudSyncStatus" role="status">Cloud sync is not active.</span></div><div id="cloudActions" style="display:none"><p class="note" id="cloudDecisionText"></p><div class="row"><button class="btn primary" id="cloudUseLocal" style="display:none">UPLOAD THIS BROWSER DATA</button><button class="btn" id="cloudUseRemote" style="display:none">USE CLOUD DATA</button><button class="btn" id="cloudResolveLocal" style="display:none">KEEP THIS BROWSER COPY</button><button class="btn" id="cloudResolveRemote" style="display:none">REPLACE WITH CLOUD COPY</button><button class="btn" id="cloudSignOut">SIGN OUT</button></div></div><p class="note">Cloud records and uploaded PDFs are private to your signed-in account. Choose UPLOAD THIS BROWSER DATA to copy this browser’s PDFs to private cloud storage; new PDFs then upload automatically. Your browser keeps its local copies. If records differ later, sync pauses rather than silently overwriting either copy.</p></div></div></section>
 <div class="footer">PURGATORY // PERSONAL SYSTEMS LAB // PROTOTYPE 0.2</div></main></div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./fitness-core.js"></script>
 <script>
-const localDateISO=(date=new Date())=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');const $=id=>document.getElementById(id),today=localDateISO(),defaultHabitNames=['Reading','Coding','Training','Sleep routine'];$('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'short',day:'numeric'});
-const defaultExercises=['Push-ups','Pike push-ups','Decline push-ups','Archer push-ups','Pull-ups','Hanging knee raises','L-sit','Dumbbell rows','Dumbbell shrugs','Squats','Poliquin','Reverse lunges','Forward lunges','Bulgarian split squats','Calf raises','Dumbbell deadlift','Overhead press','Chest press','Frog stand','Plank','Handstand attempts','Skipping','Sun salutations','Cat-cow','Downward dog','Low lunge','WGS','Cossack squat','Deep squat','Cobra pose','Child pose'];const blank=()=>({workouts:[],daily:{},habits:{},habitNames:[...defaultHabitNames],subjects:[],tasks:[],problems:[],contests:[],exerciseLibrary:[...defaultExercises]});const normalizeState=saved=>{const data=saved&&typeof saved==='object'?saved:{};return {...blank(),...data,subjects:Array.isArray(data.subjects)?data.subjects:[]}};let db;try{db=normalizeState(JSON.parse(localStorage.getItem('purgatory-v02')||'{}'))}catch{db=blank()}
+const FitnessCore=window.PURGATORY_FITNESS_CORE;if(!FitnessCore)throw new Error('Fitness core failed to load.');let googleHealthView={daily:{},activities:[],syncedAt:null,range:null};const localDateISO=(date=new Date())=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');const $=id=>document.getElementById(id),today=localDateISO(),defaultHabitNames=['Reading','Coding','Training','Sleep routine'];$('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'short',day:'numeric'});
+const defaultExercises=['Push-ups','Pike push-ups','Decline push-ups','Archer push-ups','Pull-ups','Hanging knee raises','L-sit','Dumbbell rows','Dumbbell shrugs','Squats','Poliquin','Reverse lunges','Forward lunges','Bulgarian split squats','Calf raises','Dumbbell deadlift','Overhead press','Chest press','Frog stand','Plank','Handstand attempts','Skipping','Sun salutations','Cat-cow','Downward dog','Low lunge','WGS','Cossack squat','Deep squat','Cobra pose','Child pose'];const blank=()=>({workouts:[],daily:{},habits:{},habitNames:[...defaultHabitNames],subjects:[],tasks:[],problems:[],contests:[],exerciseLibrary:[...defaultExercises],fitness:{version:2,sessions:[],ledger:[],assessments:[],mobility:{}}});let storageRecoveryRequired=false;const normalizeState=saved=>{const data=saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{};return {...blank(),...data,subjects:Array.isArray(data.subjects)?data.subjects:[],workouts:Array.isArray(data.workouts)?data.workouts:[],daily:data.daily&&typeof data.daily==='object'?data.daily:{},fitness:data.fitness&&typeof data.fitness==='object'?{...blank().fitness,...data.fitness,sessions:Array.isArray(data.fitness.sessions)?data.fitness.sessions:[],ledger:Array.isArray(data.fitness.ledger)?data.fitness.ledger:[],assessments:Array.isArray(data.fitness.assessments)?data.fitness.assessments:[],mobility:data.fitness.mobility&&typeof data.fitness.mobility==='object'?data.fitness.mobility:{}}:blank().fitness}};let db;try{const raw=localStorage.getItem('purgatory-v02');db=raw?normalizeState(JSON.parse(raw)):normalizeState({})}catch(error){storageRecoveryRequired=true;db=normalizeState({});console.error('PURGATORY storage is corrupt; writes are disabled to protect the original data.',error)}
 if(!Array.isArray(db.habitNames))db.habitNames=[...defaultHabitNames];db.habitNames=db.habitNames.filter(n=>typeof n==='string'&&n.trim()).map(n=>n.trim());if(!db.habitNames.length)db.habitNames=[...defaultHabitNames];
-if(!db.taskGoalMigrationV1){(db.tasks||[]).forEach(task=>{task.level='floor'});db.taskGoalMigrationV1=true;localStorage.setItem('purgatory-v02',JSON.stringify(db))}
-let cloudClient=null,cloudUser=null,cloudVersion=0,cloudSyncEnabled=false,cloudSyncPaused=false,cloudApplyingRemote=false,cloudSyncTimer=null,cloudRealtimeChannel=null,cloudRecoveryMode=false;const CLOUD_SYNC_MARKER='purgatory-cloud-sync-v1';const save=()=>{localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();if(!cloudApplyingRemote)scheduleCloudSync()},esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt=d=>new Date(d+'T00:00:00').toLocaleDateString(),num=id=>$(id).value===''?null:Number($(id).value);
+if(!db.taskGoalMigrationV1){(db.tasks||[]).forEach(task=>{task.level='floor'});db.taskGoalMigrationV1=true;if(!storageRecoveryRequired)localStorage.setItem('purgatory-v02',JSON.stringify(db))}
+let cloudClient=null,cloudUser=null,cloudVersion=0,cloudSyncEnabled=false,cloudSyncPaused=false,cloudApplyingRemote=false,cloudSyncTimer=null,cloudRealtimeChannel=null,cloudRecoveryMode=false;const CLOUD_SYNC_MARKER='purgatory-cloud-sync-v1';const save=()=>{if(storageRecoveryRequired){alert('PURGATORY is in recovery mode because stored data could not be parsed. Export or recover the original browser data before saving. No data was overwritten.');return}localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();if(!cloudApplyingRemote)scheduleCloudSync()},esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt=d=>new Date(d+'T00:00:00').toLocaleDateString(),num=id=>$(id).value===''?null:Number($(id).value);
 $('wDate').value=$('taskDate').value=$('pDate').value=$('cDate').value=today;
 function renderExerciseLibrary(){const host=$('exerciseLibraryList');if(!host)return;host.innerHTML=[...new Set(db.exerciseLibrary||defaultExercises)].sort((a,b)=>a.localeCompare(b)).map(name=>'<span class="pill" style="display:inline-flex;align-items:center;gap:7px">'+esc(name)+' <button class="btn" type="button" data-remove-exercise="'+esc(name)+'" aria-label="Remove '+esc(name)+'" title="Remove '+esc(name)+'" style="padding:2px 6px">×</button></span>').join('')||'<span class="note">No exercises in the library.</span>';host.querySelectorAll('[data-remove-exercise]').forEach(button=>button.onclick=()=>{const name=button.dataset.removeExercise;if(!confirm('Remove “'+name+'” from the exercise list? Existing workout history will be kept.'))return;db.exerciseLibrary??=[...defaultExercises];db.exerciseLibrary=db.exerciseLibrary.filter(item=>item!==name);$('exRows').querySelectorAll('.exname').forEach(select=>{if(select.value===name){select.value='';select.innerHTML=exerciseOptions('')}});save();renderExerciseLibrary()})}
 function exerciseOptions(selected=''){return '<option value="">Choose exercise…</option>'+[...new Set(db.exerciseLibrary||defaultExercises)].sort((a,b)=>a.localeCompare(b)).map(n=>'<option value="'+esc(n)+'" '+(n===selected?'selected':'')+'>'+esc(n)+'</option>').join('')}
 function addEx(name=''){let tr=document.createElement('tr');tr.innerHTML='<td><select class="field exname">'+exerciseOptions(name)+'</select></td><td><input class="field exreps" placeholder="5+5+3"></td><td><select class="field exmetric"><option value="reps">Reps</option><option value="seconds">Seconds</option><option value="minutes">Minutes</option><option value="attempts">Attempts</option><option value="attendance">Attendance / hold</option></select></td><td><input class="field exload" placeholder="e.g. 10 kg"></td><td class="total">—</td><td><button class="btn del">×</button></td>';let update=()=>{let metric=tr.querySelector('.exmetric').value,raw=tr.querySelector('.exreps').value.trim(),parts=raw.split('+').map(x=>x.trim()),valid=parts.length&&parts.every(x=>x!==''&&Number.isFinite(Number(x)));tr.querySelector('.total').textContent=metric==='attendance'?(raw||'—'):(valid?parts.reduce((a,b)=>a+Number(b),0)+' '+metric:'—')};tr.querySelector('.exreps').oninput=update;tr.querySelector('.exmetric').onchange=update;tr.querySelector('.del').onclick=()=>tr.remove();$('exRows').append(tr)}
 renderExerciseLibrary();for(let i=0;i<3;i++)addEx();$('addEx').onclick=()=>addEx();
 $('newExercise').onclick=()=>{let name=prompt('Exercise name:');if(!name||!name.trim())return;name=name.trim();db.exerciseLibrary??=[...defaultExercises];if(!db.exerciseLibrary.some(x=>x.toLowerCase()===name.toLowerCase()))db.exerciseLibrary.push(name);addEx(name);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderExerciseLibrary()};
-$('saveWorkout').onclick=()=>{let exercises=[...$('exRows').rows].map(r=>{let raw=r.querySelector('.exreps').value.trim(),metric=r.querySelector('.exmetric').value,parts=raw.split('+').map(x=>x.trim()),valid=parts.length&&parts.every(x=>x!==''&&Number.isFinite(Number(x)));return {name:r.querySelector('.exname').value.trim(),sets:raw,metric,load:r.querySelector('.exload').value.trim(),total:metric!=='attendance'&&valid?parts.reduce((a,b)=>a+Number(b),0):null}}).filter(x=>x.name);if(!exercises.length)return alert('Select at least one exercise.');db.workouts.push({id:crypto.randomUUID(),date:$('wDate').value||today,day:$('wDay').value,note:$('wNote').value,exercises});$('wNote').value='';$('exRows').innerHTML='';for(let i=0;i<3;i++)addEx();save()};
-$('saveDaily').onclick=()=>{db.daily[today]={water:num('water'),protein:num('protein'),sleep:num('sleep'),weight:num('weight'),waist:num('waist'),screen:num('screen')};save();alert('Daily record saved.')};
+$('saveWorkout').onclick=()=>{
+ try{
+  const date=$('wDate').value||today;
+  if(!FitnessCore.isValidPastDate(date,today))return alert('Workout date must be valid and cannot be in the future.');
+  const exercises=[...$('exRows').rows].map(r=>{
+   const raw=r.querySelector('.exreps').value.trim(),metric=r.querySelector('.exmetric').value,parts=raw.split('+').map(x=>x.trim()),valid=parts.length&&parts.every(x=>x!==''&&Number.isFinite(Number(x))&&Number(x)>=0);
+   if(raw&&metric!=='attendance'&&!valid)throw new Error('Every set value must be a non-negative number, separated by +.');
+   const load=r.querySelector('.exload').value.trim();
+   if(load.length>50||/[\u0000-\u001f\u007f]/.test(load))throw new Error('Load description must be 50 characters or fewer and contain no control characters.');
+   return {name:r.querySelector('.exname').value.trim(),sets:raw,metric,load,total:metric!=='attendance'&&valid?parts.reduce((a,b)=>a+Number(b),0):null};
+  }).filter(x=>x.name);
+  if(!exercises.length)return alert('Select at least one exercise.');
+  db.workouts.push({id:crypto.randomUUID(),date,day:$('wDay').value,note:$('wNote').value,exercises});
+  $('wNote').value='';$('exRows').innerHTML='';for(let i=0;i<3;i++)addEx();save();
+ }catch(error){alert(error.message||'Could not save workout.')}
+};
+$('saveDaily').onclick=()=>{const record={...(db.daily[today]||{})};for(const [field,id] of [['water','water'],['protein','protein'],['sleep','sleep'],['weight','weight'],['waist','waist'],['screen','screen']]){const input=$(id);if(input.value.trim()!=='')record[field]=Number(input.value);else if(record[field]===undefined)delete record[field]}db.daily[today]=record;save();alert('Daily record saved.')};
 function renderHabits(){let h=db.habits[today]||{};$('habits').innerHTML=db.habitNames.map((n,i)=>'<div class="task" style="display:flex;align-items:center;gap:10px"><label style="display:flex;align-items:center;gap:10px;flex:1;min-width:0"><input type="checkbox" data-h="'+i+'" '+(h[n]?'checked':'')+'><span>'+esc(n)+'</span></label><button class="btn" type="button" data-rename-habit="'+i+'" style="padding:5px 9px">RENAME</button><button class="btn" type="button" data-delete-habit="'+i+'" style="padding:5px 9px">DELETE</button></div>').join('')||'<div class="empty">No habits yet. Add one above.</div>';$('habits').querySelectorAll('[data-h]').forEach(x=>x.onchange=()=>{db.habits[today]??={};db.habits[today][db.habitNames[Number(x.dataset.h)]]=x.checked;save()});$('habits').querySelectorAll('[data-rename-habit]').forEach(x=>x.onclick=()=>{const i=Number(x.dataset.renameHabit),old=db.habitNames[i],name=prompt('Rename habit:',old);if(name===null)return;const next=name.trim();if(!next)return alert('Habit name cannot be empty.');if(db.habitNames.some((n,j)=>j!==i&&n.toLowerCase()===next.toLowerCase()))return alert('That habit already exists.');db.habitNames[i]=next;Object.values(db.habits).forEach(day=>{if(Object.prototype.hasOwnProperty.call(day,old)){day[next]=day[old];delete day[old]}});save()});$('habits').querySelectorAll('[data-delete-habit]').forEach(x=>x.onclick=()=>{const i=Number(x.dataset.deleteHabit),name=db.habitNames[i];if(!confirm('Delete "'+name+'" from your habit list? Its historical check-ins will also be removed.'))return;db.habitNames.splice(i,1);Object.values(db.habits).forEach(day=>delete day[name]);save()})}
 $('addHabit').onclick=()=>{const input=$('newHabitName'),name=input.value.trim();if(!name)return alert('Enter a habit name.');if(db.habitNames.some(n=>n.toLowerCase()===name.toLowerCase()))return alert('That habit already exists.');db.habitNames.push(name);input.value='';save()};
 $('addSubject').onclick=()=>{let n=$('subName').value.trim();if(!n)return;if(db.subjects.some(s=>(s.name||'').trim().toLowerCase()===n.toLowerCase()))return alert('That subject already exists in the syllabus tracker.');db.subjects.push({id:crypto.randomUUID(),name:n,exam:$('subExam').value,topics:[]});$('subName').value='';save()};
@@ -897,14 +932,340 @@ function renderExerciseProgressChart(){
 }
 $('progressExercise').onchange=renderExerciseProgressChart;
 $('progressMetric').onchange=renderExerciseProgressChart;
-function renderAll(){renderHabits();renderSubjects();renderRevisions();renderExamSchedule();renderTasks();$('workHistory').innerHTML=table(db.workouts.slice().reverse(),[['DATE',x=>fmt(x.date)],['DAY',x=>x.day],['EXERCISES',x=>x.exercises.map(e=>e.name+' ('+e.total+')').join(', ')],['NOTE',x=>x.note]]);$('problems').innerHTML=table(db.problems.slice().reverse(),[['DATE',x=>fmt(x.date)],['PROBLEM',x=>x.name],['TOPIC',x=>x.topic],['PLATFORM',x=>x.platform],['RESULT',x=>x.result]]);$('contests').innerHTML=table(db.contests.slice().reverse(),[['DATE',x=>fmt(x.date)],['CONTEST',x=>x.name],['SOLVED',x=>x.solved]]);
+
+// Fitness module: records are nested in the canonical PURGATORY database.
+const FIT_SLOTS=[{id:'push-a',name:'Push A',day:'Monday',xp:120,primary:['Push-ups','Chest press']},{id:'pull-a',name:'Pull A',day:'Tuesday',xp:120,primary:['Pull-ups','Dumbbell rows']},{id:'legs',name:'Legs + Core',day:'Wednesday',xp:120,primary:['Bulgarian split squats','Dumbbell deadlift']},{id:'upper-b',name:'Upper B',day:'Friday',xp:120,primary:['Pull-ups','Pike push-ups']},{id:'main-run',name:'Main run',day:'Saturday',xp:120,primary:[]},{id:'optional-run',name:'Optional run',day:'Flexible',xp:0,primary:[]}];
+const fitWeek=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()-(x.getDay()+6)%7);return localDateISO(x)};
+const fitRank=n=>n>=90?'S':n>=75?'A':n>=60?'B':n>=45?'C':n>=30?'D':'E';
+const fitInterp=(v,a)=>{if(v<=a[0][0])return a[0][1];for(let i=1;i<a.length;i++)if(v<=a[i][0])return Math.floor(a[i-1][1]+(v-a[i-1][0])*(a[i][1]-a[i-1][1])/(a[i][0]-a[i-1][0]));return 100};
+const fitActiveAwards=()=>FitnessCore.activeAwards(db.fitness.ledger);
+const fitLevel=()=>{let xp=fitActiveAwards().reduce((n,x)=>n+(Number(x.xp)||0),0),level=1,left=xp;while(left>=Math.min(300+20*(level-1),900)){left-=Math.min(300+20*(level-1),900);level++}return{xp,level,left,cost:Math.min(300+20*(level-1),900)}};
+function fitStrength(a){const p=fitInterp(a.pullups,[[0,0],[4,25],[8,50],[15,75],[20,100]]),u=fitInterp(a.pushups,[[0,0],[15,25],[25,50],[40,75],[50,100]]);let press;if(a.pressMethod==='e1rm'){const e=a.pressLoad*(1+a.pressReps/30);press=fitInterp(e,[[0,0],[14,25],[18,50],[24,75],[30,100]])}else press=fitInterp(a.pressReps,[[0,0],[8,25],[15,50],[22,75],[30,100]]);const b=fitInterp(a.split,[[0,0],[8,25],[12,50],[18,75],[25,100]]);return Math.floor((p+u+press+b)/4)}
+function fitEndurance(){const cutoff=new Date(today+'T12:00:00');cutoff.setDate(cutoff.getDate()-56);const cutoffDate=localDateISO(cutoff);const runs=db.fitness.sessions.filter(x=>x.qualifyingRun&&!x.invalidated&&x.distanceKm>0&&FitnessCore.isValidPastDate(x.date,today)&&x.date>=cutoffDate&&x.date<=today);const counts=new Map();runs.forEach(x=>counts.set(String(x.distanceKm),(counts.get(String(x.distanceKm))||0)+1));const qualifying=[...counts.entries()].filter(([,count])=>count>=2).map(([distance])=>Number(distance)).sort((a,b)=>b-a);return{score:qualifying.length?fitInterp(qualifying[0],[[0,0],[2,25],[4,50],[7,75],[10,100]]):null,runs:runs.length,second:qualifying[0]??null}}
+function fitAward(session,slot){if(!slot.xp||!session.qualifies)return false;const active=fitActiveAwards();if(active.some(x=>x.week===session.week&&x.slot===slot.id))return false;const weekly=active.filter(x=>x.week===session.week).reduce((n,x)=>n+(Number(x.xp)||0),0);if(weekly+slot.xp>600)return false;const revision=FitnessCore.nextAwardRevision(db.fitness.ledger,session.week,slot.id),id='award:'+session.week+':'+slot.id+':'+revision;if(db.fitness.ledger.some(x=>x.id===id))return false;db.fitness.ledger.push({id,type:'award',week:session.week,slot:slot.id,sourceWorkoutId:session.sourceWorkoutId,sourceSessionId:session.id,xp:slot.xp,date:session.date});return true}
+function fitPrimaryComplete(workout,slot){if(!slot.primary.length)return true;const aliases={'Chest press':['chest press','overhead press'],'Dumbbell rows':['dumbbell rows'],'Bulgarian split squats':['bulgarian split squats','reverse lunges','forward lunges'],'Dumbbell deadlift':['dumbbell deadlift']};return slot.primary.every(name=>workout.exercises.some(e=>(aliases[name]||[name]).includes(e.name.trim().toLowerCase())&&String(e.sets||'').split('+').filter(v=>Number(v.trim())>0).length>=2))}
+function fitMigrateLegacy(){
+ const raw=localStorage.getItem('purgatory-fitness-v1');
+ if(!raw){$('fitBackupStatus').textContent='No legacy fitness dataset found.';return}
+ let old;
+ try{old=JSON.parse(raw)}catch{$('fitBackupStatus').textContent='Legacy data is corrupt. Original key retained; nothing imported.';return}
+ if(!old||old.version!==1||!Array.isArray(old.sessions)||!Array.isArray(old.ledger)){$('fitBackupStatus').textContent='Legacy data format is unsupported. Original key retained.';return}
+ const f=db.fitness,knownSessions=new Set(f.sessions.map(x=>x.legacyId||x.id)),knownAwards=new Set(f.ledger.map(x=>x.id));
+ const validSlots=new Set(FIT_SLOTS.map(x=>x.id)),eligibleLegacySessions=new Set();
+ for(const session of old.sessions){
+  if(!session||typeof session.id!=='string'||knownSessions.has(session.id)||!validSlots.has(session.slot))continue;
+  const validDate=FitnessCore.isValidPastDate(session.date,today);
+  const invalidated=Boolean(session.invalidated)||!validDate;
+  const copy={...session,id:session.id,legacyId:session.id,sourceWorkoutId:null,week:fitWeek(session.date),invalidated,qualifies:Boolean(session.qualifies)&&validDate&&!invalidated,importedLegacy:true};
+  f.sessions.push(copy);knownSessions.add(session.id);
+  if(copy.qualifies&&!copy.invalidated)eligibleLegacySessions.add(session.id);
+ }
+ for(const event of [...old.ledger].sort((a,b)=>(a?.type==='award'?0:1)-(b?.type==='award'?0:1))){
+   if(!event||typeof event.id!=='string'||knownAwards.has(event.id)||!['award','reversal'].includes(event.type)||!Number.isFinite(Number(event.xp))||Number(event.xp)<0)continue;
+   const normalized={...event,xp:Number(event.xp)};
+   if(event.type==='award'){
+    const sourceId=event.sourceId||event.sourceSessionId||null,slot=FIT_SLOTS.find(x=>x.id===event.slot);
+    if(sourceId&&!eligibleLegacySessions.has(sourceId))continue;
+    if(!FitnessCore.isValidPastDate(event.date,today)||!slot||slot.xp!==normalized.xp||normalized.xp!==120)continue;
+    normalized.week=fitWeek(event.date);normalized.sourceSessionId=sourceId;
+   }else{
+    if(typeof event.awardId!=='string'||!event.awardId)continue;
+    const target=f.ledger.find(x=>x&&x.type==='award'&&x.id===event.awardId);
+    if(!target)continue;
+    normalized.week=FitnessCore.isValidPastDate(target.date,today)?fitWeek(target.date):target.week;
+    normalized.slot=target.slot;normalized.sourceSessionId=target.sourceSessionId||target.sourceId||null;
+    if(!validSlots.has(normalized.slot))continue;
+   }
+   f.ledger.push({...normalized,legacyImported:true});knownAwards.add(event.id);
+  }for(const legacy of old.assessments||[]){
+  if(!legacy||typeof legacy!=='object')continue;
+  const assessment={
+   id:typeof legacy.id==='string'?legacy.id:crypto.randomUUID(),
+   date:legacy.date,
+   pullups:Number(legacy.pullups??legacy.pullupsCount??0),
+   pushups:Number(legacy.pushups??legacy.pushupsCount??0),
+   pressReps:Number(legacy.pressReps??legacy.ohp??0),
+   pressLoad:Number(legacy.pressLoad??legacy.ohpLoad??10),
+   pressMethod:'rep-test',
+   split:Number(legacy.split??0),
+   splitLoad:Number(legacy.splitLoad??10),
+   version:typeof legacy.version==='string'?legacy.version:'legacy-v1',
+  };
+  if(FitnessCore.validateAssessment(assessment,today))continue;
+  if(!f.assessments.some(existing=>existing.date===assessment.date&&existing.version===assessment.version))f.assessments.push(assessment);
+ }
+ f.mobility={...(old.mobility&&typeof old.mobility==='object'?old.mobility:{}),...f.mobility};
+ for(const [date,values] of Object.entries(old.daily&&typeof old.daily==='object'?old.daily:{})){
+  if(!FitnessCore.isValidPastDate(date,today)||!values||typeof values!=='object')continue;
+  const safe={};
+  for(const key of ['water','protein','sleep','sleepQuality','energy','soreness']){
+   const value=values[key];if(Number.isFinite(value)&&value>=0)safe[key]=value;
+  }
+  db.daily[date]={...(safe||{}),...(db.daily[date]||{})};
+ }
+ save();$('fitBackupStatus').textContent='Legacy data merged. Invalid or future-dated sessions and assessments were retained only as non-qualifying history. Original legacy key was retained.';
+}
+function renderFitness(){if(!$('fitSchedule'))return;renderGoogleHealth();const f=db.fitness,now=fitWeek(today),awards=fitActiveAwards(),info=fitLevel(),weekly=awards.filter(x=>x.week===now).reduce((n,x)=>n+x.xp,0),assess=f.assessments.slice().sort((a,b)=>a.date.localeCompare(b.date)),latest=assess.at(-1),end=fitEndurance();$('fitLevel').textContent=info.level;$('fitXpText').textContent=info.xp+' XP · '+info.left+'/'+info.cost+' to next level';$('fitWeekXp').textContent=weekly+' / 600';$('fitRank').textContent=latest&&end.score!==null?fitRank(Math.min(fitStrength(latest),end.score)):'PROVISIONAL';$('fitRankText').textContent=latest?'Strength '+fitStrength(latest)+' · Endurance '+(end.score===null?'provisional ('+end.runs+'/2 runs)':end.score):'Complete a baseline and log two qualifying runs';
+const slotDone=id=>f.sessions.some(x=>x.week===now&&x.slot===id&&!x.invalidated&&x.qualifies);$('fitSchedule').innerHTML=FIT_SLOTS.map(x=>'<div class="task"><b>'+x.day+' · '+x.name+'</b> — '+(slotDone(x.id)?'QUALIFIED':f.sessions.some(y=>y.week===now&&y.slot===x.id&&!y.invalidated)?'LOGGED · NOT QUALIFIED':'PLANNED')+' · '+x.xp+' XP</div>').join('');
+const source=$('fitSource'),previous=source.value;source.innerHTML='<option value="">Choose a saved Health workout…</option>'+db.workouts.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(w=>'<option value="'+esc(w.id)+'">'+esc(w.date)+' · '+esc(w.day)+' · '+esc(w.exercises.map(e=>e.name).join(', ').slice(0,90))+'</option>').join('');if([...source.options].some(o=>o.value===previous))source.value=previous;
+$('fitHistory').innerHTML=f.sessions.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>{const awards=f.ledger.filter(a=>a.type==='award'&&a.week===x.week&&a.slot===x.slot&&(x.sourceWorkoutId?a.sourceWorkoutId===x.sourceWorkoutId:a.sourceSessionId===x.id)),reversed=new Set(f.ledger.filter(e=>e.type==='reversal').map(e=>e.awardId)),award=awards.find(e=>!reversed.has(e.id))||awards[0],rev=Boolean(award&&reversed.has(award.id));return '<div class="task"><b>'+esc(x.slotName)+'</b> · '+esc(x.date)+' · '+(x.invalidated?'INVALIDATED':x.qualifies?'QUALIFIED':'NOT QUALIFIED')+' · '+(rev?'XP REVERSED':award?'XP ACTIVE':'NO XP')+(x.distanceKm?' · '+x.distanceKm+' km':'')+' <button class="btn" data-fit-reverse="'+esc(x.id)+'">Invalidate</button></div>'}).join('')||'<div class="empty">No linked sessions.</div>';
+$('fitAssessment').innerHTML=latest?'<div class="task"><b>Latest · '+esc(latest.date)+'</b> · Strength '+fitStrength(latest)+' · Endurance '+(end.score??'PROVISIONAL')+' · Press '+esc(latest.pressMethod||'rep-test')+' '+latest.pressLoad+' kg/hand · Best strength '+(Number.isFinite(latest.bestStrengthScore)?latest.bestStrengthScore:(latest.strengthScore??fitStrength(latest)))+' · Best endurance '+(Number.isFinite(latest.bestEnduranceScore)?latest.bestEnduranceScore:'—')+' · Peak rank '+esc(latest.peakRank??'pending')+'</div>':'<div class="empty">No assessments recorded.</div>';$('fitAssessmentHistory').innerHTML=assess.slice(0,-1).reverse().map(a=>'<div class="task">'+esc(a.date)+' · Strength '+fitStrength(a)+' · '+esc(a.version)+' · '+(a.peakRank||'rank pending')+'</div>').join('');
+const mobility=['60-second deep squat, heels down','Standing toe touch, knees straight','Overhead arms against wall without back arch'];$('fitMobility').innerHTML=mobility.map((m,i)=>'<label class="task"><input type="checkbox" data-fit-mob="'+i+'" '+(f.mobility[i]?'checked':'')+'> '+m+'</label>').join('');
+$('fitDailyHistory').textContent='Endurance qualifying runs in last 8 weeks: '+end.runs+' · second-longest: '+(end.second??'not yet available')+' km';
+$('fitBackupStatus').textContent=storageRecoveryRequired?'RECOVERY MODE: writes disabled to protect corrupt local data.':'Fitness data is nested in purgatory-v02.'}
+function fitInvalidate(id){const session=db.fitness.sessions.find(x=>x.id===id);if(!session||session.invalidated)return;const awards=db.fitness.ledger.filter(x=>x.type==='award'&&x.week===session.week&&x.slot===session.slot&&((session.sourceWorkoutId&&x.sourceWorkoutId===session.sourceWorkoutId)||x.sourceSessionId===session.id||x.sourceId===session.id));for(const award of awards)if(!db.fitness.ledger.some(x=>x.type==='reversal'&&x.awardId===award.id))db.fitness.ledger.push({id:'reversal:'+award.id,type:'reversal',awardId:award.id,sourceWorkoutId:session.sourceWorkoutId,week:session.week,slot:session.slot,xp:0,date:today});session.invalidated=true;save()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fit-reverse]');if(b)fitInvalidate(b.dataset.fitReverse)});
+document.querySelector('#nav [data-page="fitness"]').onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));document.querySelector('#nav [data-page="fitness"]').classList.add('active');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('fitness').classList.remove('hidden');document.querySelector('.main').dataset.activePage='fitness';$('crumb').textContent='SYSTEM / FITNESS';$('title').textContent='Fitness System';renderFitness()};
+$('fitStartTemplate').onclick=()=>{const slot=FIT_SLOTS.find(x=>x.id===$('fitSlot').value);if(!slot)return;const names=slot.primary.length?slot.primary:[];db.exerciseLibrary=[...new Set([...(db.exerciseLibrary||[]),...names])];$('wDate').value=today;$('wDay').value=slot.id==='push-a'?'Push':slot.id==='pull-a'?'Pull':slot.id==='legs'?'Legs':slot.id==='upper-b'?'Upper':'Cardio';$('wNote').value='PURGATORY template · '+slot.name;$('exRows').innerHTML='';for(const name of names)addEx(name);if(!names.length)addEx(slot.id.includes('run')?'Running':'Skipping');document.querySelector('#nav button[data-page="health"]').click();$('fitLinkStatus').textContent='Template loaded in Health. Enter sets and load, save the workout, then link it back here.'};
+$('fitLink').onclick=()=>{
+ const slot=FIT_SLOTS.find(x=>x.id===$('fitSlot').value),workout=db.workouts.find(x=>x.id===$('fitSource').value);
+ if(!slot)return alert('Choose a valid training slot.');
+ if(!workout)return alert('Select a workout already saved in Health.');
+ if(!FitnessCore.isValidPastDate(workout.date,today))return alert('The workout date must be valid and cannot be in the future.');
+ if(db.fitness.sessions.some(x=>x.sourceWorkoutId===workout.id&&!x.invalidated))return alert('This workout is already linked. Invalidate the old link before correcting it.');
+ const date=workout.date,week=fitWeek(date),rawDistance=$('fitDistance').value,distance=rawDistance===''?0:Number(rawDistance),run=slot.id.includes('run');
+ if(run&&(!Number.isFinite(distance)||distance<0||distance>100))return alert('Run distance must be between 0 and 100 km.');
+ if(db.fitness.sessions.some(x=>x.week===week&&x.slot===slot.id&&!x.invalidated))return alert('This training slot already has an active session this week. Invalidate it before logging a replacement.');
+ const completed=fitPrimaryComplete(workout,slot),sets=workout.exercises.reduce((n,x)=>n+String(x.sets||'').split('+').filter(v=>Number(v.trim())>0).length,0);
+ const runMinutes=run?workout.exercises.filter(e=>e.metric==='minutes'&&/run|running|jog|treadmill/i.test(e.name||'')).reduce((n,e)=>n+(Number(e.total)||0),0):0;
+ const conversational=$('fitConversational').checked;
+ const runQualifies=run&&FitnessCore.qualifiesRun({distanceKm:distance,durationMinutes:runMinutes,conversational});
+ const requiredSets=Math.ceil((slot.id==='legs'?15:slot.id==='pull-a'?11:13)*2/3);
+ const qualifies=FitnessCore.qualifiesSlot({isRun:run,slotId:slot.id,distanceKm:distance,durationMinutes:runMinutes,conversational,primaryComplete:completed,completedSets:sets,requiredSets});
+ const session={id:crypto.randomUUID(),sourceWorkoutId:workout.id,slot:slot.id,slotName:slot.name,date,week,qualifies,invalidated:false,primaryComplete:completed,completedSets:sets,distanceKm:run?distance:null,durationMinutes:runMinutes,qualifyingRun:runQualifies};
+ db.fitness.sessions.push(session);const awarded=fitAward(session,slot);save();
+ $('fitLinkStatus').textContent=qualifies?(awarded?'Linked; 120 XP awarded.':'Linked; no additional XP was awarded.'):(run?'Linked, but not qualified. Main runs require recorded distance, at least 17 minutes, and continuous conversational pace.':'Linked, but not qualified for XP. Required named primary exercises must each have at least two logged sets.');
+};
+$('fitAssess').onclick=()=>{
+ const val=id=>Number($(id).value),date=$('fitTestDate').value;
+ const a={id:crypto.randomUUID(),date,pullups:val('fitPull'),pushups:val('fitPush'),pressReps:val('fitPressReps'),pressLoad:val('fitPressLoad'),split:val('fitSplit'),splitLoad:val('fitSplitLoad'),version:$('fitVersion').value.trim()||'fitness-v1'};
+ const validation=FitnessCore.validateAssessment(a,today);if(validation)return alert(validation);
+ const nearTests=db.fitness.assessments.filter(x=>Math.abs(new Date(x.date+'T12:00:00')-new Date(date+'T12:00:00'))<=7*86400000);
+ if(nearTests.length>=2)return alert('Only one retest is allowed within a 7-day assessment window.');
+ const passedTenKgGate=db.fitness.assessments.some(x=>x.pressLoad===10&&x.pressReps>12);
+ a.pressMethod=a.pressLoad>10&&passedTenKgGate?'e1rm':'rep-test';
+ const end=fitEndurance();a.strengthScore=fitStrength(a);a.enduranceScore=end.score;a.scoringMethod='strength-anchor-v1; endurance-second-longest-8w-v1';
+ const rankOrder=['E','D','C','B','A','S'],currentRank=end.score===null?null:fitRank(Math.min(a.strengthScore,end.score));
+ const priorPeak=db.fitness.assessments.map(x=>x.peakRank).filter(Boolean).sort((x,y)=>rankOrder.indexOf(y)-rankOrder.indexOf(x))[0]||null;
+ a.bestStrengthScore=Math.max(a.strengthScore,...db.fitness.assessments.map(x=>x.bestStrengthScore??x.strengthScore??fitStrength(x)));
+ a.bestEnduranceScore=end.score===null?null:Math.max(end.score,...db.fitness.assessments.map(x=>x.bestEnduranceScore??x.enduranceScore??0));
+ a.peakRank=[priorPeak,currentRank].filter(Boolean).sort((x,y)=>rankOrder.indexOf(y)-rankOrder.indexOf(x))[0]||null;
+ db.fitness.assessments.push(a);save();alert('Assessment saved with scoring method and equipment metadata.');
+};
+$('fitDailySave').onclick=()=>{
+ const d=$('fitDailyDate').value;if(!d)return alert('Choose a date.');
+ if(!FitnessCore.isValidPastDate(d,today))return alert('Daily records must use a valid date no later than today.');
+ const definitions=[['protein','fitProtein',0,500],['water','fitWater',0,20],['sleep','fitSleep',0,24],['sleepQuality','fitSleepQ',1,5],['energy','fitEnergy',1,5],['soreness','fitSoreness',1,5]],values={};
+ for(const [field,id,min,max] of definitions){
+  const raw=$(id).value;if(raw==='')continue;
+  const value=Number(raw);if(!Number.isFinite(value)||value<min||value>max)return alert(field+' must be between '+min+' and '+max+'.');
+  values[field]=value;
+ }
+ const old=db.daily[d]||{};db.daily[d]={...old,...values};save();
+ $('fitLinkStatus').textContent='Daily health fields merged without replacing existing measurements.';
+};
+
+async function scrubGoogleHealthFromSyncMarker(){
+ const marker=readCloudSyncMarker();
+ const existing=marker?.snapshot?.fitness?.googleHealth;
+ if(!existing)return;
+ const snapshot=JSON.parse(JSON.stringify(marker.snapshot));
+ delete snapshot.fitness.googleHealth;
+ const fingerprint=await cloudFingerprint(snapshot);
+ localStorage.setItem(CLOUD_SYNC_MARKER,JSON.stringify({...marker,snapshot,fingerprint}));
+}
+async function googleHealthRequest(action,extra={}){
+ if(!cloudClient)throw new Error('PURGATORY cloud authentication is not initialised.');
+ const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
+ const access=data.session?.access_token;if(!access)throw new Error('Sign in to PURGATORY under Data → Cloud Synchronisation first.');
+ const response=await fetch(SUPABASE_URL+'/functions/v1/google-health',{
+  method:'POST',
+  headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+access},
+  body:JSON.stringify({action,...extra})
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error||'Google Health request failed ('+response.status+').');
+ if(action==='storeLocalData'||action==='deleteData')await scrubGoogleHealthFromSyncMarker();
+ return result;
+}
+function renderGoogleHealth(){
+ const f=googleHealthView||{},daily=f.daily||{},activities=Array.isArray(f.activities)?f.activities:[];
+ const days=Object.keys(daily).sort().reverse().slice(0,7);
+ $('googleHealthData').innerHTML=days.length
+  ?'<div class="task"><b>Encrypted server import · latest 7 days</b></div>'+days.map(day=>{const x=daily[day]||{};return '<div class="task">'+esc(day)+' · '+(x.steps!=null?Math.round(x.steps).toLocaleString()+' steps · ':'')+(x.distanceMeters!=null?(x.distanceMeters/1000).toFixed(2)+' km · ':'')+(x.sleepMinutes!=null?(x.sleepMinutes/60).toFixed(1)+' h sleep · ':'')+(x.weightKg!=null?Number(x.weightKg).toFixed(1)+' kg · ':'')+(x.restingHeartRate!=null?Math.round(x.restingHeartRate)+' bpm resting HR':'')+'</div>'}).join('')
+  :'<div class="empty">No Google Health records imported yet.</div>';
+ $('googleHealthData').innerHTML+='<div class="note">'+activities.length+' imported exercise sessions · '+(f.syncedAt?'Last sync '+esc(new Date(f.syncedAt).toLocaleString()):'No import timestamp')+' · Data is encrypted in the private server vault and excluded from browser backups.</div>';
+}
+function hasLegacyGoogleHealthData(){
+ const data=db.fitness?.googleHealth;
+ return Boolean(data&&(Object.keys(data.daily||{}).length||(data.activities||[]).length));
+}
+async function googleHealthStatus(){
+ const status=$('googleHealthStatus'),connect=$('googleHealthConnect'),sync=$('googleHealthSync'),disconnect=$('googleHealthDisconnect');
+ try{
+  if(!cloudClient){status.textContent='PURGATORY SIGN-IN REQUIRED';connect.disabled=true;sync.disabled=true;disconnect.disabled=true;renderGoogleHealth();return}
+  const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
+  if(!data.session){status.textContent='PURGATORY SIGN-IN REQUIRED';connect.disabled=true;sync.disabled=true;disconnect.disabled=true;$('googleHealthMessage').textContent='Sign in to PURGATORY under Data before accessing the encrypted health vault.';renderGoogleHealth();return}
+  const s=await googleHealthRequest('status');
+  if(hasLegacyGoogleHealthData()){
+   $('googleHealthMessage').textContent='Moving previously imported health records into the encrypted private vault…';
+   await googleHealthRequest('storeLocalData',{data:db.fitness.googleHealth});
+   delete db.fitness.googleHealth;
+   save();
+  }
+  googleHealthView=await googleHealthRequest('data');
+  status.textContent=s.connected?'CONNECTED':s.authorizationNeedsReconnect?'RECONNECT REQUIRED':'NOT CONNECTED';
+  connect.disabled=false;sync.disabled=!s.connected;disconnect.disabled=!s.connected;
+  if(s.authorizationNeedsReconnect)$('googleHealthMessage').textContent='Google authorization was revoked or expired. Reconnect to resume imports. Previously imported records remain encrypted in the private vault.';
+  else if(s.connected)$('googleHealthMessage').textContent='Connected '+(s.connectedAt?new Date(s.connectedAt).toLocaleString():'')+' · Last sync '+(s.lastSyncAt?new Date(s.lastSyncAt).toLocaleString():'not yet synced')+'. Imported health data is encrypted server-side and is not copied into localStorage or general cloud backups.';
+  else $('googleHealthMessage').textContent='Not connected. Link your personal Google Account in the Google Health mobile app, then connect here. '+(Object.keys(googleHealthView.daily||{}).length?'Previously imported records are retained in the encrypted vault.':'');
+ }catch(e){
+  status.textContent='STATUS UNAVAILABLE';$('googleHealthMessage').textContent=e.message+' Imported legacy records, if any, have been left untouched.';
+  connect.disabled=!cloudUser;sync.disabled=true;disconnect.disabled=true;
+ }
+ renderGoogleHealth();
+}
+$('googleHealthConnect').onclick=async()=>{
+ if(!confirm('PURGATORY requests read-only access to steps, distance, exercise, sleep, weight and resting heart rate. Imported records are encrypted in a private Supabase vault, separate from your browser data and ordinary backups. They are used only in the Fitness dashboard and never award XP or complete workouts. You can disconnect access and separately delete imported records. Read the Privacy Notice before continuing. Continue to Google consent?'))return;
+ const button=$('googleHealthConnect');button.disabled=true;$('googleHealthMessage').textContent='Preparing secure Google authorization…';
+ try{const response=await googleHealthRequest('start');location.assign(response.authorizationUrl)}
+ catch(error){$('googleHealthMessage').textContent=error.message;button.disabled=false}
+};
+$('googleHealthSync').onclick=async()=>{
+ const button=$('googleHealthSync');button.disabled=true;$('googleHealthMessage').textContent='Importing and encrypting Google Health data…';
+ try{
+  const response=await googleHealthRequest('sync',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'});
+  googleHealthView={daily:response.daily||{},activities:response.activities||[],syncedAt:response.syncedAt||null,range:response.range||{from:response.from,to:response.to}};
+  renderGoogleHealth();
+  $('googleHealthMessage').textContent='Imported '+Object.keys(response.daily||{}).length+' daily records and '+(response.activities||[]).length+' exercise sessions ('+response.from+' to '+response.to+'). Data is encrypted in the private server vault. No XP was awarded.';
+  if((response.unavailableTypes||[]).length)$('googleHealthMessage').textContent+=' Categories not granted: '+response.unavailableTypes.join(', ')+'. Reconnect and grant those read-only permissions to import them.';
+ }catch(error){$('googleHealthMessage').textContent='Sync failed: '+error.message}
+ finally{button.disabled=false}
+};
+$('googleHealthDelete').onclick=async()=>{
+ if(!confirm('Permanently delete all Google Health records imported into PURGATORY? This does not delete records from Google Health.'))return;
+ const button=$('googleHealthDelete');button.disabled=true;
+ try{
+  await googleHealthRequest('deleteData');
+  if(db.fitness?.googleHealth){delete db.fitness.googleHealth;save()}
+  googleHealthView={daily:{},activities:[],syncedAt:null,range:null};
+  $('googleHealthMessage').textContent='Imported Google Health records deleted from the encrypted server vault.';
+  renderGoogleHealth();
+ }catch(error){$('googleHealthMessage').textContent='Deletion failed: '+error.message}
+ finally{button.disabled=false}
+};
+$('googleHealthDisconnect').onclick=async()=>{
+ if(!confirm('Revoke Google authorization and remove the stored OAuth tokens? Imported records will remain in the encrypted vault.'))return;
+ const button=$('googleHealthDisconnect');button.disabled=true;
+ try{
+  await googleHealthRequest('disconnect');
+  $('googleHealthMessage').textContent='Google authorization revoked and tokens deleted. Previously imported records remain encrypted.';
+  await googleHealthStatus();
+ }catch(error){$('googleHealthMessage').textContent='Disconnect failed: '+error.message+' Stored credentials were retained when revocation was not confirmed.';button.disabled=false}
+};
+const googleHealthParams=new URLSearchParams(location.search);if(googleHealthParams.has('googleHealth')){const result=googleHealthParams.get('googleHealth');$('googleHealthMessage').textContent=result==='connected'?'Google Health connected. Sync the last 90 days to import your data.':result==='denied'?'Google Health access was declined.':result==='account_not_linked'?'Your Google Account is not linked to Google Health. Open the Google Health mobile app, complete account setup, and reconnect.':result==='permission_missing'?'Google did not grant the requested health-data permissions. Reconnect and allow at least one read-only category.':'Google Health connection failed. Check the Google Cloud and Supabase configuration, then try again.';history.replaceState({},'',location.pathname+'#fitness')}
+
+document.addEventListener('change',e=>{if(e.target.matches('[data-fit-mob]')){db.fitness.mobility[e.target.dataset.fitMob]=e.target.checked;save()}});
+$('fitMigrate').onclick=fitMigrateLegacy;fitMigrateLegacy();
+$('fitExport').onclick=()=>{
+ if(hasLegacyGoogleHealthData())return alert('Google Health records are still in legacy browser storage. Sign in and open Fitness to move them into the encrypted private vault before exporting.');
+ const backup=JSON.parse(JSON.stringify({version:2,workouts:db.workouts,daily:db.daily,fitness:db.fitness,exerciseLibrary:db.exerciseLibrary}));
+ if(backup.fitness)delete backup.fitness.googleHealth;
+ const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='purgatory-fitness-backup-'+today+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('fitImport').onchange=async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  const incoming=JSON.parse(await file.text());
+  if(!incoming||typeof incoming!=='object'||Array.isArray(incoming)||!Array.isArray(incoming.workouts)||!incoming.daily||typeof incoming.daily!=='object'||Array.isArray(incoming.daily))throw new Error('Unsupported or malformed PURGATORY backup.');
+  const fitness=incoming.fitness&&typeof incoming.fitness==='object'?incoming.fitness:{version:2,sessions:[],ledger:[],assessments:[],mobility:{}};
+  for(const key of ['sessions','ledger','assessments'])if(fitness[key]!==undefined&&!Array.isArray(fitness[key]))throw new Error('Fitness backup contains an invalid '+key+' collection.');
+  fitness.sessions??=[];fitness.ledger??=[];fitness.assessments??=[];fitness.mobility=fitness.mobility&&typeof fitness.mobility==='object'?fitness.mobility:{};
+  const validText=v=>typeof v==='string'&&v.length>0&&v.length<5000;
+  for(const x of fitness.sessions)if(!x||!validText(x.id)||!validText(x.slot)||!FitnessCore.isValidPastDate(x.date,today)||typeof x.invalidated!=='boolean'||(x.distanceKm!==null&&x.distanceKm!==undefined&&(!Number.isFinite(x.distanceKm)||x.distanceKm<0)))throw new Error('Invalid fitness session record.');
+  for(const x of fitness.assessments){const issue=FitnessCore.validateAssessment(x,today);if(issue||!validText(x.version))throw new Error('Invalid assessment record: '+(issue||'missing version') );}
+  for(const x of fitness.ledger)if(!x||!validText(x.id)||!['award','reversal'].includes(x.type)||!Number.isFinite(x.xp)||x.xp<0||(x.type==='reversal'&&!validText(x.awardId)))throw new Error('Invalid XP ledger event.');
+  for(const x of incoming.workouts)if(!x||!validText(x.id)||!FitnessCore.isValidPastDate(x.date,today)||!Array.isArray(x.exercises)||x.exercises.some(ex=>!ex||typeof ex.name!=='string'||(ex.total!==null&&ex.total!==undefined&&(!Number.isFinite(ex.total)||ex.total<0))))throw new Error('Invalid workout record.');
+  const clean=JSON.parse(JSON.stringify(incoming)),existingFitness=db.fitness||{version:2,sessions:[],ledger:[],assessments:[],mobility:{}};
+  const mergeRecords=(current,added,label)=>{
+   const map=new Map((current||[]).map(item=>[item.id,item]));
+   for(const item of added||[]){const previous=map.get(item.id);if(previous&&!FitnessCore.same(previous,item))throw new Error('Backup conflicts with a current '+label+' record having the same ID. Export the current data and resolve that record before retrying.');if(!previous)map.set(item.id,item)}
+   return [...map.values()];
+  };
+  const daily={...(db.daily||{})};
+  for(const [date,record] of Object.entries(clean.daily)){
+   if(!FitnessCore.isValidPastDate(date,today)||!record||typeof record!=='object'||Array.isArray(record))throw new Error('Invalid daily record date or structure.');
+   const merged={...(daily[date]||{})};
+   for(const [field,value] of Object.entries(record)){
+    if(value!==null&&value!==undefined&&typeof value==='number'&&!Number.isFinite(value))throw new Error('Invalid daily health field.');
+    if(Object.prototype.hasOwnProperty.call(merged,field)&&!FitnessCore.same(merged[field],value))throw new Error('Backup conflicts with daily field "'+field+'" on '+date+'. No data was changed.');
+    merged[field]=value;
+   }
+   daily[date]=merged;
+  }
+  const workouts=mergeRecords(db.workouts,clean.workouts,'workout');
+  const sessions=mergeRecords(existingFitness.sessions,fitness.sessions,'fitness session');
+  if(FitnessCore.hasActiveSlotCollision(sessions))throw new Error('The merged backup would create multiple active sessions for one weekly slot. Resolve the duplicate slot before importing.');
+  const ledger=mergeRecords(existingFitness.ledger,fitness.ledger,'XP ledger');
+  const assessments=mergeRecords(existingFitness.assessments,fitness.assessments,'assessment');
+  const awards=ledger.filter(event=>event.type==='award'),reversed=new Set(ledger.filter(event=>event.type==='reversal').map(event=>event.awardId));
+  const activeAwardEvents=awards.filter(event=>!reversed.has(event.id)),uniqueActiveAwards=FitnessCore.activeAwards(ledger);
+  if(activeAwardEvents.length!==uniqueActiveAwards.length||uniqueActiveAwards.reduce((sum,event)=>sum+event.xp,0)>600||ledger.some(event=>event.type==='reversal'&&!awards.some(award=>award.id===event.awardId)))throw new Error('XP backup violates weekly award uniqueness, cap, or reversal references.');
+  const library=[...new Set([...(db.exerciseLibrary||[]),...(clean.exerciseLibrary||[])])].slice(0,300);
+  const mobility={...(existingFitness.mobility||{}),...(fitness.mobility||{})};
+  let legacyHealth=fitness.googleHealth||null;
+  if(legacyHealth&&(Object.keys(legacyHealth.daily||{}).length||(legacyHealth.activities||[]).length)){
+   await googleHealthRequest('storeLocalData',{data:legacyHealth});
+  }
+  if(storageRecoveryRequired){
+   const corrupt=localStorage.getItem('purgatory-v02');
+   if(corrupt!==null)localStorage.setItem('purgatory-v02-corrupt-backup-'+Date.now(),corrupt);
+   storageRecoveryRequired=false;
+  }
+  db.workouts=workouts;db.daily=daily;db.exerciseLibrary=library;
+  db.fitness={...existingFitness,...fitness,version:2,sessions,ledger,assessments,mobility};
+  delete db.fitness.googleHealth;
+  save();
+  $('fitBackupStatus').textContent='Backup validated and merged. Colliding records were rejected; Google Health metrics, if present, were moved into the encrypted server vault.';
+ }catch(error){$('fitBackupStatus').textContent='Import rejected: '+String(error.message||error)}
+ finally{e.target.value=''}
+};
+$('fitTestDate').value=$('fitDailyDate').value=today;
+
+function renderAll(){renderFitness();renderHabits();renderSubjects();renderRevisions();renderExamSchedule();renderTasks();$('workHistory').innerHTML=table(db.workouts.slice().reverse(),[['DATE',x=>fmt(x.date)],['DAY',x=>x.day],['EXERCISES',x=>x.exercises.map(e=>e.name+' ('+e.total+')').join(', ')],['NOTE',x=>x.note]]);$('problems').innerHTML=table(db.problems.slice().reverse(),[['DATE',x=>fmt(x.date)],['PROBLEM',x=>x.name],['TOPIC',x=>x.topic],['PLATFORM',x=>x.platform],['RESULT',x=>x.result]]);$('contests').innerHTML=table(db.contests.slice().reverse(),[['DATE',x=>fmt(x.date)],['CONTEST',x=>x.name],['SOLVED',x=>x.solved]]);
 let start=weekStart(today),ws=db.workouts.filter(w=>w.date>=start&&w.date<=today);$('mTrain').textContent=ws.length;$('mTrainFeature').textContent=ws.length;$('trainingAccentBar').style.width=(Math.min(ws.length,7)/7*100)+'%';$('mTasks').textContent=db.tasks.filter(t=>t.date>=start&&t.date<=today&&t.done).length;let hc=db.habitNames.filter(n=>(db.habits[today]||{})[n]).length;$('mHabits').textContent=hc+'/'+db.habitNames.length;let exams=db.subjects.filter(s=>s.exam&&s.exam>=today).sort((a,b)=>a.exam.localeCompare(b.exam));let examDays=exams.length?Math.ceil((new Date(exams[0].exam+'T00:00:00')-new Date(today+'T00:00:00'))/86400000):null;$('mExam').textContent=examDays===null?'—':examDays===0?'TODAY':examDays+'d';$('mExamName').textContent=exams.length?exams[0].name.toUpperCase()+' · '+fmt(exams[0].exam).toUpperCase():'NO EXAM SCHEDULED';let topics=db.subjects.flatMap(s=>s.topics),pct=topics.length?Math.round(topics.filter(t=>t.done).length/topics.length*100):0;$('completion').textContent=pct+'%';$('completionBar').style.width=pct+'%';renderOverviewTaskManager();
 let daily=Object.entries(db.daily).sort((a,b)=>a[0].localeCompare(b[0]));renderTrainingStats();renderExerciseProgressChart();stats('sleepStats',daily.filter(x=>x[1].sleep!=null).slice(-10).map(x=>({label:x[0],value:x[1].sleep+' h'})));stats('weightStats',daily.filter(x=>x[1].weight!=null).slice(-10).map(x=>({label:x[0],value:x[1].weight+' kg'})));renderAcademicProgressChart();$('recordCount').textContent=db.workouts.length+daily.length+Object.keys(db.habits).length+db.subjects.length+db.tasks.length+db.problems.length+db.contests.length}
-$('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(b.dataset.page).classList.remove('hidden');document.querySelector('.main').dataset.activePage=b.dataset.page;$('crumb').textContent='SYSTEM / '+b.dataset.page.toUpperCase();$('title').textContent=({overview:'Command Center',health:'Health & Recovery',academics:'Academic Campaign',dsa:'Problem-Solving Ledger',analytics:'Trend Analysis',settings:'Data Custody'})[b.dataset.page]});
+$('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(b.dataset.page).classList.remove('hidden');document.querySelector('.main').dataset.activePage=b.dataset.page;$('crumb').textContent='SYSTEM / '+b.dataset.page.toUpperCase();$('title').textContent=({overview:'Command Center',health:'Health & Recovery',academics:'Academic Campaign',dsa:'Problem-Solving Ledger',analytics:'Trend Analysis',settings:'Data Custody',fitness:'Fitness System'})[b.dataset.page]});
+ if(location.hash==='#fitness'){document.querySelector('#nav [data-page="fitness"]').click();}googleHealthStatus();
 document.querySelectorAll('.comic-overview [data-page]').forEach(b=>b.onclick=()=>{const target=document.querySelector('#nav [data-page="'+b.dataset.page+'"]');if(target)target.click()});
 const openPageSection=(page,sectionId)=>{const navTarget=document.querySelector('#nav [data-page="'+page+'"]');if(navTarget)navTarget.click();const section=$(sectionId);if(section){section.scrollIntoView({behavior:'smooth',block:'start'});section.focus({preventScroll:true})}};const openExamSchedule=()=>{const target=document.querySelector('#nav [data-page="academics"]');if(target)target.click();$('examSubject').focus()};const openDailyHabits=()=>openPageSection('health','dailyHabitsCard');$('overviewHabitsCard').onclick=openDailyHabits;$('overviewHabitsCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDailyHabits()}};$('nextExamCard').onclick=openExamSchedule;$('nextExamCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openExamSchedule()}};$('overviewTrainingCard').onclick=()=>openPageSection('health','sessionHistoryCard');$('overviewTrainingCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPageSection('health','sessionHistoryCard')}};$('overviewAcademicsCard').onclick=()=>openPageSection('academics','syllabusTrackerCard');$('overviewAcademicsCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPageSection('academics','syllabusTrackerCard')}};$('overviewDirectiveCard').onclick=()=>openPageSection('academics','taskLedgerCard');$('overviewDirectiveCard').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPageSection('academics','taskLedgerCard')}};
-$('export').onclick=()=>{let a=document.createElement('a'),blob=new Blob([JSON.stringify({version:1,data:db},null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='purgatory-backup-'+today+'.json';a.click();URL.revokeObjectURL(a.href)};
-$('import').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(confirm('Replace current data with this backup?')){db={...blank(),...(x.data||x)};save()}}catch{alert('Invalid backup file.')}e.target.value=''};
+$('export').onclick=()=>{
+ if(hasLegacyGoogleHealthData())return alert('Google Health records are still in legacy browser storage. Sign in and open Fitness to move them into the encrypted private vault before exporting.');
+ const data=JSON.parse(JSON.stringify(db));if(data.fitness)delete data.fitness.googleHealth;
+ const a=document.createElement('a'),blob=new Blob([JSON.stringify({version:2,data},null,2)],{type:'application/json'});
+ a.href=URL.createObjectURL(blob);a.download='purgatory-backup-'+today+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('import').onchange=async e=>{
+ try{
+  const file=e.target.files?.[0];if(!file)return;
+  const parsed=JSON.parse(await file.text()),incoming=parsed?.data||parsed;
+  if(!incoming||typeof incoming!=='object'||Array.isArray(incoming)||!Array.isArray(incoming.workouts)||!incoming.daily||typeof incoming.daily!=='object'||Array.isArray(incoming.daily))throw new Error('Invalid PURGATORY backup structure.');
+  const safe=normalizeState(incoming);
+  for(const workout of safe.workouts)if(!workout||typeof workout.id!=='string'||!FitnessCore.isValidPastDate(workout.date,today)||!Array.isArray(workout.exercises))throw new Error('Backup contains an invalid workout.');
+  for(const [date,record] of Object.entries(safe.daily))if(!FitnessCore.isValidPastDate(date,today)||!record||typeof record!=='object'||Array.isArray(record))throw new Error('Backup contains an invalid daily record.');
+  for(const assessment of safe.fitness.assessments){const issue=FitnessCore.validateAssessment(assessment,today);if(issue)throw new Error(issue)}
+  for(const session of safe.fitness.sessions)if(!session||typeof session.id!=='string'||!FitnessCore.isValidPastDate(session.date,today)||typeof session.invalidated!=='boolean')throw new Error('Backup contains an invalid fitness session.');
+  if(FitnessCore.hasActiveSlotCollision(safe.fitness.sessions))throw new Error('Backup contains duplicate active weekly training slots.');
+  if(!confirm('Replace all current local PURGATORY data with this validated backup? Export the current copy first if you may need it.'))return;
+  if(safe.fitness.googleHealth&&(Object.keys(safe.fitness.googleHealth.daily||{}).length||(safe.fitness.googleHealth.activities||[]).length)){
+   await googleHealthRequest('storeLocalData',{data:safe.fitness.googleHealth});
+  }
+  delete safe.fitness.googleHealth;
+  db=safe;save();
+ }catch(error){alert('Backup import rejected: '+String(error.message||error))}
+ finally{e.target.value=''}
+};
 $('reset').onclick=()=>{if(confirm('Delete all PURGATORY data in this browser?')){db=blank();save()}};
 
 const RESOURCE_DB='purgatory-resources-v1';
@@ -961,12 +1322,204 @@ async function saveCloudState(expectedVersion,payload=db){const {data,error}=awa
 function stableStringify(value){if(value===undefined)return'null';if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return'['+value.map(stableStringify).join(',')+']';return'{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stableStringify(value[key])).join(',')+'}'}
 async function cloudFingerprint(value){const bytes=new TextEncoder().encode(stableStringify(value??{}));const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')}
 function readCloudSyncMarker(){try{const marker=JSON.parse(localStorage.getItem(CLOUD_SYNC_MARKER)||'null');return marker&&typeof marker==='object'?marker:null}catch{return null}}
-async function rememberCloudSync(data=db){if(!cloudUser)return;const fingerprint=await cloudFingerprint(data);localStorage.setItem(CLOUD_SYNC_MARKER,JSON.stringify({userId:cloudUser.id,version:cloudVersion,fingerprint}))}
+async function rememberCloudSync(data=db){
+ if(!cloudUser)return;
+ const fingerprint=await cloudFingerprint(data),snapshot=JSON.parse(JSON.stringify(data));
+ const marker={userId:cloudUser.id,version:cloudVersion,fingerprint,snapshot};
+ try{localStorage.setItem(CLOUD_SYNC_MARKER,JSON.stringify(marker))}
+ catch(error){
+  console.error('Could not persist the three-way merge base; future concurrent changes will require manual resolution.',error);
+  try{localStorage.setItem(CLOUD_SYNC_MARKER,JSON.stringify({userId:cloudUser.id,version:cloudVersion,fingerprint}))}catch{}
+ }
+}
 function scheduleCloudSync(){if(!cloudSyncEnabled||cloudSyncPaused||!cloudUser||!cloudClient)return;clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>pushCloudChanges(),1200)}
-async function pushCloudChanges(){if(!cloudSyncEnabled||cloudSyncPaused||!cloudUser)return;const snapshot=JSON.parse(JSON.stringify(db));cloudStatus('Saving changes to your private cloud…');try{const result=await saveCloudState(cloudVersion,snapshot);if(!result?.saved){cloudSyncPaused=true;const remote=await getCloudState();cloudStatus('SYNC PAUSED — another copy changed. Choose which copy to keep.');$('cloudDecisionText').textContent='Your browser and cloud copies have diverged. '+describeData('This browser',localDataSummary())+' '+describeData('Cloud',cloudSummary(remote?.data));setCloudButtons({resolve:true});return}cloudVersion=Number(result.version);await rememberCloudSync(snapshot);cloudStatus('SYNCED · version '+cloudVersion+' · '+new Date().toLocaleTimeString())}catch(error){cloudStatus('SYNC ERROR — local changes are safe. '+(error.message||'Check your connection.'));console.error('PURGATORY cloud sync failed:',error)}}
-async function activateRealtime(){if(cloudRealtimeChannel)await cloudClient.removeChannel(cloudRealtimeChannel);cloudRealtimeChannel=cloudClient.channel('purgatory-state-'+cloudUser.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'purgatory_state',filter:'user_id=eq.'+cloudUser.id},payload=>{if(!cloudSyncEnabled)return;const next=Number(payload.new?.version||0);if(JSON.stringify(payload.new?.data)===JSON.stringify(db)){cloudVersion=Math.max(cloudVersion,next);return}if(next>cloudVersion){cloudSyncPaused=true;cloudStatus('SYNC PAUSED — a newer cloud copy was detected.');$('cloudDecisionText').textContent='A different device updated PURGATORY. Choose whether to keep this browser copy or replace it with the latest cloud copy.';setCloudButtons({resolve:true})}}).subscribe();const files=await uploadPendingResourceFiles();if(files.failed)cloudStatus(files.failed+' PDF upload(s) need retry. Local copies remain safe.');else if(files.uploaded)cloudStatus(files.uploaded+' PDF(s) uploaded to private cloud storage. Local copies remain safe.')}
-async function refreshCloudChoice(){const remote=await getCloudState();$('cloudActions').style.display='block';if(!remote){cloudVersion=0;cloudSyncEnabled=false;cloudSyncPaused=false;cloudStatus('ACCOUNT CONNECTED · cloud is empty');$('cloudDecisionText').textContent='No cloud dataset exists yet. '+describeData('This browser',localDataSummary())+' Upload this browser copy only if it is the dataset you want to use across devices.';setCloudButtons({local:true});return}cloudVersion=Number(remote.version)||0;const remoteData=normalizeState(remote.data),marker=readCloudSyncMarker();if(marker?.userId===cloudUser.id){const [localFingerprint,remoteFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(remoteData)]);if(localFingerprint===remoteFingerprint){cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(remoteData);cloudStatus('SYNCED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is synced with the cloud dataset.';setCloudButtons();await activateRealtime();return}if(localFingerprint===marker.fingerprint){cloudApplyingRemote=true;db=remoteData;localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudApplyingRemote=false;cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('CLOUD UPDATED · version '+cloudVersion);$('cloudDecisionText').textContent='The newer cloud copy was loaded into this browser.';setCloudButtons();await activateRealtime();return}if(remoteFingerprint===marker.fingerprint){cloudSyncEnabled=true;cloudSyncPaused=false;await pushCloudChanges();if(!cloudSyncPaused)await activateRealtime();return}cloudSyncEnabled=true;cloudSyncPaused=true;cloudStatus('SYNC PAUSED — both copies changed.');$('cloudDecisionText').textContent='This browser and the cloud copy both changed since the last sync. Choose which copy to keep.';setCloudButtons({resolve:true});return}cloudSyncEnabled=false;cloudSyncPaused=false;cloudStatus('ACCOUNT CONNECTED · cloud version '+cloudVersion);$('cloudDecisionText').textContent=describeData('This browser',localDataSummary())+' '+describeData('Cloud',cloudSummary(remoteData))+' Select the source to initialise this browser. No data has been overwritten.';setCloudButtons({local:true,remote:true})}
+let cloudPushInFlight=false;
+async function pauseCloudConflict(message){
+ cloudSyncPaused=true;cloudSyncEnabled=false;cloudStatus('SYNC PAUSED — conflicting edits need a decision.');
+ $('cloudDecisionText').textContent=message||'The browser and cloud copies contain conflicting edits. Both copies remain untouched; choose which copy to keep.';
+ setCloudButtons({resolve:true});
+}
+async function pushCloudChanges(){
+ if(!cloudSyncEnabled||cloudSyncPaused||!cloudUser||cloudPushInFlight)return;
+ cloudPushInFlight=true;
+ let persistedSnapshot=JSON.parse(JSON.stringify(db));
+ const snapshot=persistedSnapshot;
+ cloudStatus('Saving changes to your private cloud…');
+ try{
+  const result=await saveCloudState(cloudVersion,snapshot);
+  if(!result?.saved){
+   const remote=await getCloudState();
+   if(!remote?.data){await pauseCloudConflict('The cloud copy changed or disappeared during this save. Refresh the cloud state before retrying.');return}
+   let remoteData=normalizeState(remote.data);
+   if(hasLegacyGoogleHealthDataInState(remoteData)){
+    try{
+     await googleHealthRequest('storeLocalData',{data:remoteData.fitness.googleHealth});
+     delete remoteData.fitness.googleHealth;
+     const migrated=await saveCloudState(Number(remote.version)||cloudVersion,remoteData);
+     if(!migrated?.saved){await pauseCloudConflict('Legacy cloud health data was secured, but the cloud changed during cleanup. Retry after refresh.');return}
+     cloudVersion=Number(migrated.version)||cloudVersion;
+    }catch(error){await pauseCloudConflict('Legacy cloud health data could not be moved into the encrypted vault: '+error.message);return}
+   }
+   const marker=readCloudSyncMarker(),base=marker?.userId===cloudUser.id?marker.snapshot:null;
+   if(!mergeConcurrentFitnessState(remoteData,base)){
+    await pauseCloudConflict('Automatic three-way merge was not safe. Conflicting workouts, weekly slots, XP awards, daily fields, or non-Fitness records were changed on both devices. Both copies remain available; choose one to keep.');
+    return;
+   }
+   cloudVersion=Number(remote.version)||cloudVersion;
+   localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();
+   const mergedSnapshot=JSON.parse(JSON.stringify(db));
+   const retry=await saveCloudState(cloudVersion,mergedSnapshot);
+   if(retry?.saved){
+    cloudVersion=Number(retry.version);persistedSnapshot=mergedSnapshot;await rememberCloudSync(mergedSnapshot);
+    cloudStatus('SYNCED · non-conflicting changes merged · version '+cloudVersion);return;
+   }
+   await pauseCloudConflict('The cloud changed again while the merged copy was being saved. Nothing was overwritten; refresh and resolve the latest versions.');
+   return;
+  }
+  cloudVersion=Number(result.version);await rememberCloudSync(snapshot);
+  cloudStatus('SYNCED · version '+cloudVersion+' · '+new Date().toLocaleTimeString());
+ }catch(error){
+  cloudStatus('SYNC ERROR — local changes are safe. '+(error.message||'Check your connection.'));
+  console.error('PURGATORY cloud sync failed:',error);
+ }finally{
+  cloudPushInFlight=false;
+  if(cloudSyncEnabled&&!cloudSyncPaused){
+   try{
+    const [currentFingerprint,savedFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(persistedSnapshot)]);
+    if(currentFingerprint!==savedFingerprint)scheduleCloudSync();
+   }catch(error){console.error('Could not verify whether local edits remain unsynced:',error)}
+  }
+ }
+}
+async function activateRealtime(){if(cloudRealtimeChannel)await cloudClient.removeChannel(cloudRealtimeChannel);cloudRealtimeChannel=cloudClient.channel('purgatory-state-'+cloudUser.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'purgatory_state',filter:'user_id=eq.'+cloudUser.id},payload=>{if(!cloudSyncEnabled)return;const next=Number(payload.new?.version||0);if(JSON.stringify(payload.new?.data)===JSON.stringify(db)){cloudVersion=Math.max(cloudVersion,next);return}if(next>cloudVersion){refreshCloudChoice().catch(error=>{cloudSyncPaused=true;cloudStatus('SYNC PAUSED — automatic merge failed: '+(error.message||'Review both copies.'));setCloudButtons({resolve:true})})}}).subscribe();const files=await uploadPendingResourceFiles();if(files.failed)cloudStatus(files.failed+' PDF upload(s) need retry. Local copies remain safe.');else if(files.uploaded)cloudStatus(files.uploaded+' PDF(s) uploaded to private cloud storage. Local copies remain safe.')}
+function fitStable(value){if(Array.isArray(value))return value.map(fitStable);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,fitStable(value[k])]));return value}
+function fitNonMergeData(state){
+ const copy={...state};delete copy.workouts;delete copy.daily;delete copy.fitness;
+ return JSON.stringify(fitStable(copy));
+}
+function mergeMobilityThreeWay(local={},remote={},base={}){
+ const merged={},keys=new Set([...Object.keys(local||{}),...Object.keys(remote||{}),...Object.keys(base||{})]);
+ for(const key of keys){
+  const l=local?.[key],r=remote?.[key],b=base?.[key];let value;
+  if(FitnessCore.same(l,r))value=l;
+  else if(FitnessCore.same(l,b))value=r;
+  else if(FitnessCore.same(r,b))value=l;
+  else return null;
+  if(value!==undefined)merged[key]=value;
+ }
+ return merged;
+}
+function mergeConcurrentFitnessState(remoteData,baseSnapshot){
+ const rd=normalizeState(remoteData);
+ if(!baseSnapshot||typeof baseSnapshot!=='object')return false;
+ const base=normalizeState(baseSnapshot);
+ if(fitNonMergeData(db)!==fitNonMergeData(rd))return false;
+ if(hasLegacyGoogleHealthData()||hasLegacyGoogleHealthDataInState(rd))return false;
+ const workouts=FitnessCore.mergeByIdThreeWay(db.workouts,rd.workouts,base.workouts);
+ const sessions=FitnessCore.mergeByIdThreeWay(db.fitness.sessions,rd.fitness.sessions,base.fitness.sessions);
+ const ledger=FitnessCore.mergeByIdThreeWay(db.fitness.ledger,rd.fitness.ledger,base.fitness.ledger);
+ const assessments=FitnessCore.mergeByIdThreeWay(db.fitness.assessments,rd.fitness.assessments,base.fitness.assessments);
+ const daily=FitnessCore.mergeDailyThreeWay(db.daily||{},rd.daily||{},base.daily||{});
+ const mobility=mergeMobilityThreeWay(db.fitness.mobility,rd.fitness.mobility,base.fitness.mobility);
+ if(!workouts||!sessions||!ledger||!assessments||!daily||!mobility)return false;
+ if(FitnessCore.hasActiveSlotCollision(sessions))return false;
+ db.workouts=workouts;db.daily=daily;
+ db.fitness={...rd.fitness,...db.fitness,sessions,ledger,assessments,mobility};
+ delete db.fitness.googleHealth;
+ localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();return true;
+}
+function hasLegacyGoogleHealthDataInState(state){
+ const data=state?.fitness?.googleHealth;
+ return Boolean(data&&(Object.keys(data.daily||{}).length||(data.activities||[]).length));
+}
+async function refreshCloudChoiceInternal(){
+ if(storageRecoveryRequired){
+  cloudSyncEnabled=false;cloudSyncPaused=true;
+  cloudStatus('SYNC PAUSED — local storage is in recovery mode.');
+  $('cloudDecisionText').textContent='The corrupt local database has been preserved. Cloud actions are disabled to prevent overwriting the original local data.';
+  return;
+ }
+ cloudSyncEnabled=false;cloudSyncPaused=false;
+ const remote=await getCloudState();
+ $('cloudActions').style.display='block';
+ if(!remote){
+  cloudVersion=0;cloudStatus('ACCOUNT CONNECTED · cloud is empty');
+  $('cloudDecisionText').textContent='No cloud dataset exists yet. '+describeData('This browser',localDataSummary())+' Upload this browser copy only if it is the dataset you want to use across devices.';
+  setCloudButtons({local:true});return;
+ }
+ cloudVersion=Number(remote.version)||0;
+ let remoteData=normalizeState(remote.data);
+  if(hasLegacyGoogleHealthDataInState(remoteData)){
+   try{
+    await googleHealthRequest('storeLocalData',{data:remoteData.fitness.googleHealth});
+    delete remoteData.fitness.googleHealth;
+    const migrated=await saveCloudState(cloudVersion,remoteData);
+    if(!migrated?.saved){await pauseCloudConflict('Legacy cloud health records were copied to the encrypted vault, but the cloud copy changed during cleanup. Refresh and retry.');return}
+    cloudVersion=Number(migrated.version)||cloudVersion;
+   }catch(error){await pauseCloudConflict('Legacy cloud health records could not be migrated safely: '+error.message);return}
+  }
+  const marker=readCloudSyncMarker();
+ if(marker?.userId===cloudUser.id){
+  const [localFingerprint,remoteFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(remoteData)]);
+  if(localFingerprint===remoteFingerprint){
+   await googleHealthStatus();
+   const cleanFingerprint=await cloudFingerprint(db);
+   if(cleanFingerprint!==remoteFingerprint){
+    const write=await saveCloudState(cloudVersion,JSON.parse(JSON.stringify(db)));
+    if(!write?.saved){await pauseCloudConflict('Legacy health data was secured, but the cloud changed before the cleaned copy could be saved. Refresh and resolve the latest versions.');return}
+    cloudVersion=Number(write.version)||cloudVersion;
+   }
+   cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);
+   cloudStatus('SYNCED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is synced with the cloud dataset.';
+   setCloudButtons();await activateRealtime();return;
+  }
+  if(localFingerprint===marker.fingerprint){
+   cloudApplyingRemote=true;db=remoteData;localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudApplyingRemote=false;
+   await googleHealthStatus();
+   const cleaned=JSON.parse(JSON.stringify(db));
+   const write=await saveCloudState(cloudVersion,cleaned);
+   if(!write?.saved){await pauseCloudConflict('The latest cloud copy was loaded, but saving its encrypted-health-data migration conflicted with another update.');return}
+   cloudVersion=Number(write.version)||cloudVersion;cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(cleaned);
+   cloudStatus('CLOUD UPDATED · version '+cloudVersion);$('cloudDecisionText').textContent='The latest cloud copy was loaded. Legacy health records were moved to the encrypted server vault.';
+   setCloudButtons();await activateRealtime();return;
+  }
+  if(remoteFingerprint===marker.fingerprint){
+   await googleHealthStatus();
+   cloudSyncEnabled=true;cloudSyncPaused=false;await pushCloudChanges();
+   if(!cloudSyncPaused)await activateRealtime();return;
+  }
+  const baseSnapshot=marker.snapshot||null;
+  if(!mergeConcurrentFitnessState(remoteData,baseSnapshot)){
+   await pauseCloudConflict('Automatic three-way merge was refused because non-Fitness data or the same record changed on both devices, the merge base is unavailable, or legacy health data must first be secured. Both copies remain available; choose which copy to keep.');
+   return;
+  }
+  cloudSyncEnabled=true;cloudSyncPaused=false;cloudStatus('MERGING non-conflicting Fitness and daily changes…');
+  await pushCloudChanges();if(!cloudSyncPaused)await activateRealtime();return;
+ }
+ cloudSyncEnabled=false;cloudSyncPaused=false;cloudStatus('ACCOUNT CONNECTED · cloud version '+cloudVersion);
+ $('cloudDecisionText').textContent=describeData('This browser',localDataSummary())+' '+describeData('Cloud',cloudSummary(remoteData))+' Select the source to initialise this browser. No data has been overwritten.';
+ setCloudButtons({local:true,remote:true});
+}
+let cloudRefreshInFlight=false,cloudRefreshPending=false;
+async function refreshCloudChoice(){
+ if(cloudRefreshInFlight){cloudRefreshPending=true;return}
+ cloudRefreshInFlight=true;
+ try{await refreshCloudChoiceInternal()}
+ finally{
+  cloudRefreshInFlight=false;
+  if(cloudRefreshPending){
+   cloudRefreshPending=false;
+   Promise.resolve().then(()=>refreshCloudChoice()).catch(error=>{
+    cloudSyncPaused=true;cloudSyncEnabled=false;
+    cloudStatus('SYNC PAUSED — a queued cloud refresh failed: '+(error.message||'Review both copies.'));
+    setCloudButtons({resolve:true});
+   });
+  }
+ }
+}
+
 async function connectCloud(){
+ try{await scrubGoogleHealthFromSyncMarker()}catch(error){console.error('Legacy Google Health data remains in the previous local sync marker; do not export or share this browser profile until storage is available to clear it.',error)}
  if(!window.supabase?.createClient){cloudStatus('Supabase library did not load. Refresh and try again.');return}
  cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
  cloudClient.auth.onAuthStateChange(async(event,session)=>{
@@ -978,11 +1531,11 @@ async function connectCloud(){
   if(event==='SIGNED_OUT'){
    cloudRecoveryMode=false;cloudUser=null;cloudSyncEnabled=false;cloudSyncPaused=false;
    $('cloudRecoveryForm').style.display='none';$('cloudAuthForm').style.display='grid';$('cloudActions').style.display='none';
-   cloudAuthStatus('NOT CONNECTED');cloudStatus('Cloud sync is not active.');
+   cloudAuthStatus('NOT CONNECTED');cloudStatus('Cloud sync is not active.');googleHealthView={daily:{},activities:[],syncedAt:null,range:null};googleHealthStatus();
   }else if(event==='SIGNED_IN'&&session?.user){
    cloudUser=session.user;cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';
    if(cloudRecoveryMode)return;
-   try{await refreshCloudChoice()}catch(e){cloudStatus('Could not read cloud state: '+e.message)}
+   try{await googleHealthStatus();await refreshCloudChoice()}catch(e){cloudStatus('Could not read cloud state: '+e.message)}
   }
  });
  const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
@@ -994,7 +1547,7 @@ async function connectCloud(){
  }
  if(cloudUser){
   cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';
-  await refreshCloudChoice();
+  await googleHealthStatus();await refreshCloudChoice();
  }else{
   cloudAuthStatus('NOT CONNECTED');cloudStatus('Sign in to connect this browser.');
  }
@@ -1033,10 +1586,60 @@ $('cloudCancelRecovery').onclick=async()=>{
 $('cloudSignIn').onclick=async()=>{const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value;if(!email||!password)return alert('Enter your email and password.');$('cloudSignIn').disabled=true;try{const {error}=await cloudClient.auth.signInWithPassword({email,password});if(error)throw error}catch(e){alert('Sign-in failed: '+e.message)}finally{$('cloudSignIn').disabled=false}};
 $('cloudSignUp').onclick=async()=>{const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value;if(!email||password.length<8)return alert('Enter an email and a password with at least 8 characters.');$('cloudSignUp').disabled=true;try{const {data,error}=await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:new URL(window.location.pathname,window.location.origin).toString()}});if(error)throw error;if(!data.session)cloudStatus('Check your email to confirm your account, then sign in.');else cloudStatus('Account created. Checking cloud state…')}catch(e){alert('Account creation failed: '+e.message)}finally{$('cloudSignUp').disabled=false}};
 $('cloudSignOut').onclick=async()=>{if(!confirm('Sign out of PURGATORY cloud sync on this browser? Local data will remain here.'))return;const {error}=await cloudClient.auth.signOut();if(error)alert('Sign-out failed: '+error.message)};
-$('cloudUseLocal').onclick=async()=>{if(!cloudUser)return;const remote=await getCloudState();if(remote){if(!confirm('A cloud dataset already exists. Replace it with this browser copy?'))return;cloudVersion=Number(remote.version)||0}if(!confirm('Upload this browser dataset to your PURGATORY cloud account? This becomes the starting copy for other devices.'))return;try{cloudSyncPaused=false;const result=await saveCloudState(cloudVersion);if(!result?.saved){cloudSyncPaused=true;cloudStatus('Cloud changed during upload. Refreshing conflict details…');await refreshCloudChoice();return}cloudVersion=Number(result.version);cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('INITIAL CLOUD COPY CREATED · version '+cloudVersion);setCloudButtons();await activateRealtime()}catch(e){cloudStatus('Upload failed. Local data remains safe. '+e.message)}};
-$('cloudUseRemote').onclick=async()=>{if(!cloudUser||!confirm('Replace this browser dataset with the cloud copy? Your current browser copy will be replaced. Export a backup first if you may need it.'))return;try{const remote=await getCloudState();if(!remote)throw new Error('No cloud dataset found.');cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudSyncEnabled=true;cloudSyncPaused=false;cloudApplyingRemote=false;await rememberCloudSync(db);cloudStatus('CLOUD COPY LOADED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser now follows the cloud dataset.';setCloudButtons();await activateRealtime()}catch(e){cloudApplyingRemote=false;cloudStatus('Could not load cloud data: '+e.message)}};
-$('cloudResolveLocal').onclick=async()=>{if(!confirm('Keep this browser copy and replace the latest cloud copy?'))return;try{const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');cloudVersion=Number(remote.version)||0;cloudSyncPaused=false;const result=await saveCloudState(cloudVersion);if(!result?.saved)throw new Error('The cloud changed again. Retry after refreshing the conflict details.');cloudVersion=Number(result.version);cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('BROWSER COPY KEPT · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now the active copy.';setCloudButtons();await activateRealtime()}catch(e){cloudSyncPaused=true;cloudStatus('Could not resolve conflict: '+e.message)}};
-$('cloudResolveRemote').onclick=async()=>{if(!confirm('Replace this browser copy with the latest cloud copy?'))return;try{const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudApplyingRemote=false;cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('CLOUD COPY RESTORED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now following the latest cloud copy.';setCloudButtons();await activateRealtime()}catch(e){cloudApplyingRemote=false;cloudSyncPaused=true;cloudStatus('Could not restore cloud copy: '+e.message)}};
+$('cloudUseLocal').onclick=async()=>{
+ if(!cloudUser)return;
+ const remote=await getCloudState();if(remote){if(!confirm('A cloud dataset already exists. Replace it with this browser copy?'))return;cloudVersion=Number(remote.version)||0}
+ if(!confirm('Upload this browser copy to your PURGATORY cloud account? This becomes the starting copy for other devices.'))return;
+ try{
+  if(remote?.data){
+   const remoteState=normalizeState(remote.data);
+   if(hasLegacyGoogleHealthDataInState(remoteState))await googleHealthRequest('storeLocalData',{data:remoteState.fitness.googleHealth});
+  }
+  await googleHealthStatus();
+  if(hasLegacyGoogleHealthData())throw new Error('Legacy Google Health records could not be moved into the encrypted vault. No cloud upload was made.');
+  cloudSyncPaused=false;const snapshot=JSON.parse(JSON.stringify(db)),result=await saveCloudState(cloudVersion,snapshot);
+  if(!result?.saved){cloudStatus('Cloud changed during upload. Refreshing conflict details…');await refreshCloudChoice();return}
+  cloudVersion=Number(result.version);cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(snapshot);
+  cloudStatus('INITIAL CLOUD COPY CREATED · version '+cloudVersion);setCloudButtons();await activateRealtime();
+ }catch(error){cloudStatus('Upload failed. Local data remains safe. '+error.message)}
+};
+$('cloudUseRemote').onclick=async()=>{
+ if(!cloudUser||!confirm('Replace this browser dataset with the cloud copy? Your current browser copy will be replaced. Export a backup first if you may need it.'))return;
+ try{
+  const remote=await getCloudState();if(!remote)throw new Error('No cloud dataset found.');
+  cloudSyncEnabled=false;cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudApplyingRemote=false;
+  await googleHealthStatus();if(hasLegacyGoogleHealthData())throw new Error('Legacy health data could not be secured; the cloud copy remains untouched.');
+  const cleaned=JSON.parse(JSON.stringify(db));
+  if(await cloudFingerprint(cleaned)!==await cloudFingerprint(remote.data)){const write=await saveCloudState(cloudVersion,cleaned);if(!write?.saved)throw new Error('Health records were secured, but the cleaned cloud copy changed. Retry the restore.');cloudVersion=Number(write.version)||cloudVersion}
+  cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);
+  cloudStatus('CLOUD COPY LOADED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser now follows the cloud dataset.';setCloudButtons();await activateRealtime();
+ }catch(error){cloudApplyingRemote=false;cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('Could not load cloud data: '+error.message)}
+};
+$('cloudResolveLocal').onclick=async()=>{
+ if(!confirm('Keep this browser copy and replace the latest cloud copy?'))return;
+ try{
+  const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');
+  const remoteState=normalizeState(remote.data);
+  if(hasLegacyGoogleHealthDataInState(remoteState))await googleHealthRequest('storeLocalData',{data:remoteState.fitness.googleHealth});
+  await googleHealthStatus();if(hasLegacyGoogleHealthData())throw new Error('Legacy health data could not be moved to the encrypted vault.');
+  cloudVersion=Number(remote.version)||0;cloudSyncPaused=false;const snapshot=JSON.parse(JSON.stringify(db)),result=await saveCloudState(cloudVersion,snapshot);
+  if(!result?.saved)throw new Error('The cloud changed again. Refresh the conflict details and retry.');
+  cloudVersion=Number(result.version);cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(snapshot);
+  cloudStatus('BROWSER COPY KEPT · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now the active copy.';setCloudButtons();await activateRealtime();
+ }catch(error){cloudSyncPaused=true;cloudSyncEnabled=false;cloudStatus('Could not resolve conflict: '+error.message)}
+};
+$('cloudResolveRemote').onclick=async()=>{
+ if(!confirm('Replace this browser copy with the latest cloud copy?'))return;
+ try{
+  const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');
+  cloudSyncEnabled=false;cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudApplyingRemote=false;
+  await googleHealthStatus();if(hasLegacyGoogleHealthData())throw new Error('Legacy health data could not be moved to the encrypted vault.');
+  const cleaned=JSON.parse(JSON.stringify(db));
+  if(await cloudFingerprint(cleaned)!==await cloudFingerprint(remote.data)){const write=await saveCloudState(cloudVersion,cleaned);if(!write?.saved)throw new Error('Health records were secured, but the cleaned cloud copy changed. Retry the restore.');cloudVersion=Number(write.version)||cloudVersion}
+  cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);
+  cloudStatus('CLOUD COPY RESTORED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now following the latest cloud copy.';setCloudButtons();await activateRealtime();
+ }catch(error){cloudApplyingRemote=false;cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('Could not restore cloud copy: '+error.message)}
+};
 connectCloud().catch(error=>{cloudAuthStatus('CONNECTION ERROR');cloudStatus('Could not initialise cloud connection: '+error.message);console.error(error)});
 
 renderAll();initCalendarView();loadSpotifyEmbed();initResources();loadGameNews();

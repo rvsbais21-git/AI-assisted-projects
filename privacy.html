@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>PURGATORY — Privacy and Google Health data</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0b0e;--panel:#15151b;--line:#303039;--text:#eeeaf0;--muted:#aaa5af;--red:#c52e48}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 Inter,system-ui,sans-serif}
+main{width:min(900px,calc(100% - 36px));margin:40px auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--red)}
+h1,h2{line-height:1.2}h1{font-size:30px}h2{font-size:18px;margin-top:28px}p,li{color:var(--muted)}a{color:#f39aaa}
+.notice{padding:14px;border:1px solid var(--line);background:#0d0d12}code{overflow-wrap:anywhere}
+</style></head>
+<body><main>
+<h1>PURGATORY privacy notice</h1>
+<p>Last updated: 22 December 2026</p>
+<div class="notice"><strong>Google Health API Limited Use statement</strong><p>The use of information received from Google Health API and/or Developer Tools will adhere to the Google Health API Developer and User Data Policy, including the Limited Use requirements.</p></div>
+<h2>Data accessed</h2>
+<p>When you explicitly connect Google Health and approve the requested read-only permissions, PURGATORY can access activity and fitness records (steps, distance and exercise sessions), sleep sessions, body weight, and daily resting heart rate. The exact records available depend on your Google Health account, connected devices, and permissions you grant.</p>
+<h2>Purpose and use</h2>
+<p>PURGATORY imports this information into the Fitness dashboard so you can review activity, sleep, measurements and training history in one place. Imported exercise records are not treated as completed programme workouts and do not award XP. PURGATORY does not use Google Health data for advertising, sale, credit decisions, or unrelated purposes.</p>
+<h2>Storage, encryption and sharing</h2>
+<p>Imported Google Health metrics are stored in a separate private Supabase table. Before database storage, the metrics are encrypted server-side using AES-GCM with a dedicated encryption secret. The encryption key is not stored in that table or in the browser. Browser roles have no direct access to the table; only the PURGATORY Edge Function service role can read or write the encrypted rows. Data is transferred between the browser, Supabase and Google using HTTPS.</p>
+<p>Google OAuth access and refresh tokens are separately encrypted with AES-GCM before storage in a private token table. OAuth state is signed, short-lived and consumed once. The database has row-level security enabled and does not grant direct table access to browser roles.</p>
+<p>After migration, imported metrics are held in the encrypted server vault rather than browser localStorage or the ordinary PURGATORY cloud-state document. They are returned to the signed-in browser for display in memory and are not included in the standard JSON or Fitness backup exports. A legacy copy created by an earlier version may remain in local browser storage until you sign in and open Fitness while connected; PURGATORY attempts to migrate that copy into the encrypted vault before removing it. Do not export or share old backups that may contain Google Health records.</p>
+<p>Supabase processes and stores the encrypted data on PURGATORY's behalf. The token and health-data tables are not directly readable by browser roles. No advertising or analytics provider receives Google Health records through this integration.</p>
+<h2>Retention and deletion</h2>
+<ul>
+<li><strong>Disconnect Google Health</strong> requests revocation of the stored Google refresh token. PURGATORY deletes the stored OAuth token row only after Google's revocation endpoint confirms success. If revocation fails, the credentials are retained so you can retry. Previously imported metrics remain in the encrypted vault.</li>
+<li><strong>DELETE IMPORTED DATA</strong> removes the encrypted health-data ciphertext from PURGATORY and retains a minimal deletion timestamp to prevent an in-flight sync from restoring the deleted records. It does not delete records from Google Health. A later sync started after the deletion is an explicit new import and may create a new encrypted dataset.</li>
+<li>Deleting your PURGATORY account cascades deletion of the account's token-vault, health-data and OAuth-state rows from Supabase. Account deletion does not automatically clear browser localStorage, downloaded backups, or revoke a still-valid Google grant. Clear browser data and backups separately, and revoke PURGATORY from your Google Account's third-party connections if necessary.</li>
+<li>Disconnecting Google access does not delete previously imported metrics. Deleting imported metrics does not revoke Google access. These are separate actions.</li>
+</ul>
+<h2>Security and limitations</h2>
+<p>Google Health metrics are encrypted at the application layer before database storage. The encryption and OAuth state secrets are configured in Supabase Edge Function secrets and are not committed to this public repository. This project has not independently established that its secret-storage and key-management arrangement meets Google's hardware security module or equivalent key-management expectations; that must be verified before public production use. Health metrics are displayed in the browser after authenticated retrieval, so they necessarily exist in browser memory while the Fitness view is in use. A compromised browser, device, or active same-origin script could access data displayed in that session.</p>
+<p>Sync is user-triggered and imports a rolling 90-day window. No background polling or webhook subscription is configured. Google Health access is read-only. This is a personal project, not a medical device or clinical service. Do not use it for diagnosis, treatment, emergency decisions or medical monitoring. Data availability and accuracy depend on Google Health and connected devices.</p>
+<p>Public distribution is not enabled by this notice alone. Google verification, any applicable CASA security assessment, legal review, and production security testing must be completed before public release.</p>
+<h2>Google policies</h2>
+<p>See the <a href="https://developers.google.com/health/policies/health-api-developer-user-data-policy" rel="noopener noreferrer">Google Health API Developer and User Data Policy</a> and <a href="https://developers.google.com/health/scopes" rel="noopener noreferrer">Google Health API scopes</a>.</p>
+</main></body></html>
