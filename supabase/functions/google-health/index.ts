@@ -1,5 +1,5 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
-import { OAuth2Client } from 'npm:google-auth-library@11.4.1'
+import { OAuth2Client, CodeChallengeMethod } from 'npm:google-auth-library@11.4.1'
 
 const API = 'https://health.googleapis.com/v4'
 const FRONTEND_ORIGIN = Deno.env.get('FRONTEND_ORIGIN') || 'https://rvsbais21-git.github.io'
@@ -258,7 +258,7 @@ function isAccountNotLinked(error: any) {
 }
 async function googleApi(oauth: OAuth2Client, path: string) {
   try {
-    const response = await oauth.request({ url: API + '/' + path, method: 'GET', headers: { Accept: 'application/json' } })
+    const response = await oauth.request<any>({ url: API + '/' + path, method: 'GET', headers: { Accept: 'application/json' } })
     return response.data
   } catch (error) {
     const response = (error as any)?.response
@@ -620,7 +620,7 @@ async function oauthCallback(request: Request) {
     const encrypted = await encrypt({
       access_token: tokens.access_token,
       refresh_token: tokens.refresh_token,
-      expires_at: Number(tokens.expiry_date) || Date.now() + Number(tokens.expires_in || 3600) * 1000,
+      expires_at: Number(tokens.expiry_date) || Date.now() + 3600_000,
     })
     await saveConnection(userId, {
       token_iv: encrypted.iv,
@@ -690,7 +690,7 @@ Deno.serve(async (request: Request) => {
         ],
         state,
         code_challenge: challenge,
-        code_challenge_method: 'S256',
+        code_challenge_method: CodeChallengeMethod.S256,
         prompt: 'consent',
       })
       return json({ authorizationUrl })
