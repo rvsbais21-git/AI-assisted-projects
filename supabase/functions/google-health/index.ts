@@ -169,6 +169,7 @@ async function deleteHealthData(userId: string) {
       date_from: null,
       date_to: null,
       updated_at: now,
+      revision: crypto.randomUUID(),
     }
     let result: any[]
     if (!existing) {
