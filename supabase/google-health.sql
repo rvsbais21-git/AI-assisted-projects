@@ -28,7 +28,8 @@ create table if not exists public.purgatory_google_health_data (
   synced_at timestamptz,
   date_from date,
   date_to date,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  revision uuid not null default gen_random_uuid()
 );
 alter table public.purgatory_google_health_data enable row level security;
 revoke all on public.purgatory_google_health_data from public, anon, authenticated;
@@ -80,3 +81,8 @@ begin
   end if;
 end
 $$;
+
+-- Unique revision tokens make encrypted-row compare-and-swap safe even for
+-- multiple writes occurring within the same millisecond.
+alter table public.purgatory_google_health_data
+  add column if not exists revision uuid not null default gen_random_uuid();
