@@ -1070,7 +1070,7 @@ async function connectCloud(){
   if(event==='SIGNED_OUT'){
    cloudRecoveryMode=false;cloudUser=null;cloudSyncEnabled=false;cloudSyncPaused=false;
    $('cloudRecoveryForm').style.display='none';$('cloudAuthForm').style.display='grid';$('cloudActions').style.display='none';
-   cloudAuthStatus('NOT CONNECTED');cloudStatus('Cloud sync is not active.');
+   cloudAuthStatus('NOT CONNECTED');cloudStatus('Cloud sync is not active.');googleHealthStatus();
   }else if(event==='SIGNED_IN'&&session?.user){
    cloudUser=session.user;cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';googleHealthStatus();
    if(cloudRecoveryMode)return;
