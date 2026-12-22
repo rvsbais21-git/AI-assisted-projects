@@ -172,7 +172,11 @@ async function tokenRequest(parameters: URLSearchParams) {
     body: parameters,
   })
   const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(body.error_description || body.error || 'Google token exchange failed.')
+  if (!response.ok) {
+    const error = new Error(body.error_description || body.error || 'Google token exchange failed.')
+    ;(error as Error & { googleError?: string }).googleError = body.error
+    throw error
+  }
   return body
 }
 function isAccountNotLinked(error: any) {
@@ -189,7 +193,8 @@ async function googleApi(accessToken: string, path: string) {
       throw new Error('Your Google Account is not linked to a Google Health profile. Open the Google Health mobile app, finish account setup, and reconnect.')
     }
     if (response.status === 401) throw new Error('Google authorization expired. Reconnect Google Health.')
-    throw new Error(body?.error?.message || 'Google Health API request failed (' + response.status + ').')
+    const status = body?.error?.status || body?.error?.code || response.status
+    throw new Error(String(status) + ': ' + (body?.error?.message || 'Google Health API request failed.'))
   }
   return body
 }
@@ -210,8 +215,10 @@ async function accessFor(userId: string) {
     }))
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Token refresh failed.'
-    if (message.includes('invalid_grant')) await saveConnection(userId, { last_error: 'invalid_grant' })
-    throw new Error(message.includes('invalid_grant') ? 'Google authorization was revoked or expired. Reconnect Google Health.' : message)
+    const googleError = (error as Error & { googleError?: string })?.googleError
+    const invalidGrant = googleError === 'invalid_grant' || message.includes('invalid_grant')
+    if (invalidGrant) await saveConnection(userId, { last_error: 'invalid_grant' })
+    throw new Error(invalidGrant ? 'Google authorization was revoked or expired. Reconnect Google Health.' : message)
   }
   const nextTokens = {
     ...tokens,
@@ -338,6 +345,63 @@ async function listDataPoints(access: string, type: string, filter: string, page
     if (!pageToken) return records
   }
   throw new Error('Google returned more than 100 pages for ' + type + '. No partial import was saved; narrow the sync range and retry.')
+}
+function validCivilDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(value + 'T00:00:00Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+function boundedNumber(value: unknown, minimum: number, maximum: number) {
+  const number = numberOrNull(value)
+  return number !== null && number >= minimum && number <= maximum ? number : null
+}
+function sanitizeLegacyHealthData(input: any) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Legacy Google Health data is malformed.')
+  if (!input.daily || typeof input.daily !== 'object' || Array.isArray(input.daily)) throw new Error('Legacy daily metrics are malformed.')
+  if (Object.keys(input.daily).length > 4000 || !Array.isArray(input.activities) || input.activities.length > 5000) {
+    throw new Error('Legacy Google Health data exceeds the migration limits.')
+  }
+  const daily: Record<string, any> = {}
+  for (const [date, source] of Object.entries(input.daily)) {
+    if (!validCivilDate(date) || !source || typeof source !== 'object' || Array.isArray(source)) continue
+    const value: Record<string, number> = {}
+    const fields: Record<string, [number, number]> = {
+      steps: [0, 2_000_000],
+      distanceMeters: [0, 1_000_000],
+      weightKg: [0.1, 1000],
+      restingHeartRate: [20, 250],
+      sleepMinutes: [0, 1440],
+    }
+    for (const [field, [min, max]] of Object.entries(fields)) {
+      const metric = boundedNumber((source as any)[field], min, max)
+      if (metric !== null) value[field] = metric
+    }
+    if (Object.keys(value).length) daily[date] = value
+  }
+  const activities = input.activities.flatMap((source: any) => {
+    if (!source || typeof source !== 'object' || Array.isArray(source) || !validCivilDate(source.date)) return []
+    const durationMinutes = boundedNumber(source.durationMinutes, 0, 1440)
+    const distanceMeters = boundedNumber(source.distanceMeters, 0, 1_000_000)
+    const calories = boundedNumber(source.calories, 0, 100_000)
+    const text = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : ''
+    return [{
+      id: text(source.id, 500) || crypto.randomUUID(),
+      date: source.date,
+      startTime: text(source.startTime, 80) || null,
+      endTime: text(source.endTime, 80) || null,
+      durationMinutes,
+      exerciseType: text(source.exerciseType, 100) || 'unknown',
+      displayName: text(source.displayName, 200) || null,
+      distanceMeters,
+      calories,
+      source: 'google-health',
+    }]
+  })
+  const syncedAt = typeof input.syncedAt === 'string' && Number.isFinite(Date.parse(input.syncedAt)) ? input.syncedAt : null
+  const range = input.range && validCivilDate(input.range.from) && validCivilDate(input.range.to)
+    ? { from: input.range.from, to: input.range.to }
+    : null
+  return { daily, activities, syncedAt, range, migratedFromLocalStorageAt: new Date().toISOString() }
 }
 function mergeLegacyHealthData(existing: any, legacy: any) {
   const daily: Record<string, any> = {}
@@ -548,14 +612,7 @@ Deno.serve(async (request: Request) => {
     }
     if (body.action === 'storeLocalData') {
       if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) return json({ error: 'Legacy Google Health data is malformed.' }, 400)
-      const data = {
-        daily: body.data.daily && typeof body.data.daily === 'object' ? body.data.daily : {},
-        activities: Array.isArray(body.data.activities) ? body.data.activities : [],
-        syncedAt: body.data.syncedAt || null,
-        range: body.data.range || null,
-        migratedFromLocalStorageAt: new Date().toISOString(),
-      }
-      if (Object.keys(data.daily).length > 4000 || data.activities.length > 5000) return json({ error: 'Legacy Google Health data is too large to migrate safely.' }, 413)
+      const data = sanitizeLegacyHealthData(body.data)
       const previous = await healthDataFor(userId)
       const merged = mergeLegacyHealthData(previous, data)
       await storeHealthData(userId, merged)
