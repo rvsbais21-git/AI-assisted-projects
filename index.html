@@ -1194,6 +1194,10 @@ $('fitImport').onchange=async e=>{
   if(FitnessCore.hasActiveSlotCollision(sessions))throw new Error('The merged backup would create multiple active sessions for one weekly slot. Resolve the duplicate slot before importing.');
   const ledger=mergeRecords(existingFitness.ledger,fitness.ledger,'XP ledger');
   const assessments=mergeRecords(existingFitness.assessments,fitness.assessments,'assessment');
+  const awards=ledger.filter(event=>event.type==='award'),reversed=new Set(ledger.filter(event=>event.type==='reversal').map(event=>event.awardId));
+  const activeAwardEvents=awards.filter(event=>!reversed.has(event.id)),uniqueActiveAwards=FitnessCore.activeAwards(ledger);
+  if(activeAwardEvents.length!==uniqueActiveAwards.length||uniqueActiveAwards.reduce((sum,event)=>sum+event.xp,0)>600||ledger.some(event=>event.type==='reversal'&&!awards.some(award=>award.id===event.awardId)))throw new Error('XP backup violates weekly award uniqueness, cap, or reversal references.');
+  const library=[...new Set([...(db.exerciseLibrary||[]),...(clean.exerciseLibrary||[])])].slice(0,300);
   const mobility={...(existingFitness.mobility||{}),...(fitness.mobility||{})};
   let legacyHealth=fitness.googleHealth||null;
   if(legacyHealth&&(Object.keys(legacyHealth.daily||{}).length||(legacyHealth.activities||[]).length)){
@@ -1204,7 +1208,7 @@ $('fitImport').onchange=async e=>{
    if(corrupt!==null)localStorage.setItem('purgatory-v02-corrupt-backup-'+Date.now(),corrupt);
    storageRecoveryRequired=false;
   }
-  db.workouts=workouts;db.daily=daily;
+  db.workouts=workouts;db.daily=daily;db.exerciseLibrary=library;
   db.fitness={...existingFitness,...fitness,version:2,sessions,ledger,assessments,mobility};
   delete db.fitness.googleHealth;
   save();
