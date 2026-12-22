@@ -273,12 +273,12 @@ async function googleApi(accessToken: string, path: string) {
   }
   return body
 }
-async function accessFor(userId: string) {
+async function accessFor(userId: string, forceRefresh = false) {
   const row = await connectionFor(userId)
   if (!row?.token_iv || !row?.token_ciphertext) throw new Error('Google Health is not connected.')
   if (row.last_error === 'invalid_grant') throw new Error('Google authorization was revoked or expired. Reconnect Google Health.')
   const tokens = await decrypt(row.token_iv, row.token_ciphertext)
-  if (tokens.expires_at > Date.now() + 90_000) return { access: tokens.access_token, record: row }
+  if (!forceRefresh && tokens.expires_at > Date.now() + 90_000) return { access: tokens.access_token, record: row }
   if (!tokens.refresh_token) throw new Error('Google authorization has no refresh token. Reconnect Google Health.')
   let refreshed: any
   try {
@@ -691,7 +691,17 @@ Deno.serve(async (request: Request) => {
       return json({ authorizationUrl: auth.toString() })
     }
     if (body.action === 'status') {
-      const row = await connectionFor(userId)
+      let row = await connectionFor(userId)
+      if (row?.token_ciphertext && row.last_error !== 'invalid_grant') {
+        try {
+          // Check the refresh grant rather than trusting an unexpired access token.
+          await accessFor(userId, true)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Google authorization could not be verified.'
+          if (!message.toLowerCase().includes('revoked') && !message.toLowerCase().includes('expired')) throw error
+        }
+        row = await connectionFor(userId)
+      }
       return json({
         connected: Boolean(row?.token_ciphertext && row.last_error !== 'invalid_grant'),
         connectedAt: row?.connected_at || null,
