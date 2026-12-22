@@ -1399,11 +1399,11 @@ async function connectCloud(){
   if(event==='SIGNED_OUT'){
    cloudRecoveryMode=false;cloudUser=null;cloudSyncEnabled=false;cloudSyncPaused=false;
    $('cloudRecoveryForm').style.display='none';$('cloudAuthForm').style.display='grid';$('cloudActions').style.display='none';
-   cloudAuthStatus('NOT CONNECTED');cloudStatus('Cloud sync is not active.');googleHealthStatus();
+   cloudAuthStatus('NOT CONNECTED');cloudStatus('Cloud sync is not active.');googleHealthView={daily:{},activities:[],syncedAt:null,range:null};googleHealthStatus();
   }else if(event==='SIGNED_IN'&&session?.user){
-   cloudUser=session.user;cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';googleHealthStatus();
+   cloudUser=session.user;cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';
    if(cloudRecoveryMode)return;
-   try{await refreshCloudChoice()}catch(e){cloudStatus('Could not read cloud state: '+e.message)}
+   try{await googleHealthStatus();await refreshCloudChoice()}catch(e){cloudStatus('Could not read cloud state: '+e.message)}
   }
  });
  const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
@@ -1415,7 +1415,7 @@ async function connectCloud(){
  }
  if(cloudUser){
   cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';
-  await refreshCloudChoice();await googleHealthStatus();
+  await googleHealthStatus();await refreshCloudChoice();
  }else{
   cloudAuthStatus('NOT CONNECTED');cloudStatus('Sign in to connect this browser.');
  }
@@ -1454,10 +1454,50 @@ $('cloudCancelRecovery').onclick=async()=>{
 $('cloudSignIn').onclick=async()=>{const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value;if(!email||!password)return alert('Enter your email and password.');$('cloudSignIn').disabled=true;try{const {error}=await cloudClient.auth.signInWithPassword({email,password});if(error)throw error}catch(e){alert('Sign-in failed: '+e.message)}finally{$('cloudSignIn').disabled=false}};
 $('cloudSignUp').onclick=async()=>{const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value;if(!email||password.length<8)return alert('Enter an email and a password with at least 8 characters.');$('cloudSignUp').disabled=true;try{const {data,error}=await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:new URL(window.location.pathname,window.location.origin).toString()}});if(error)throw error;if(!data.session)cloudStatus('Check your email to confirm your account, then sign in.');else cloudStatus('Account created. Checking cloud state…')}catch(e){alert('Account creation failed: '+e.message)}finally{$('cloudSignUp').disabled=false}};
 $('cloudSignOut').onclick=async()=>{if(!confirm('Sign out of PURGATORY cloud sync on this browser? Local data will remain here.'))return;const {error}=await cloudClient.auth.signOut();if(error)alert('Sign-out failed: '+error.message)};
-$('cloudUseLocal').onclick=async()=>{if(!cloudUser)return;const remote=await getCloudState();if(remote){if(!confirm('A cloud dataset already exists. Replace it with this browser copy?'))return;cloudVersion=Number(remote.version)||0}if(!confirm('Upload this browser dataset to your PURGATORY cloud account? This becomes the starting copy for other devices.'))return;try{cloudSyncPaused=false;const result=await saveCloudState(cloudVersion);if(!result?.saved){cloudSyncPaused=true;cloudStatus('Cloud changed during upload. Refreshing conflict details…');await refreshCloudChoice();return}cloudVersion=Number(result.version);cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('INITIAL CLOUD COPY CREATED · version '+cloudVersion);setCloudButtons();await activateRealtime()}catch(e){cloudStatus('Upload failed. Local data remains safe. '+e.message)}};
-$('cloudUseRemote').onclick=async()=>{if(!cloudUser||!confirm('Replace this browser dataset with the cloud copy? Your current browser copy will be replaced. Export a backup first if you may need it.'))return;try{const remote=await getCloudState();if(!remote)throw new Error('No cloud dataset found.');cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudSyncEnabled=true;cloudSyncPaused=false;cloudApplyingRemote=false;await rememberCloudSync(db);cloudStatus('CLOUD COPY LOADED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser now follows the cloud dataset.';setCloudButtons();await activateRealtime()}catch(e){cloudApplyingRemote=false;cloudStatus('Could not load cloud data: '+e.message)}};
-$('cloudResolveLocal').onclick=async()=>{if(!confirm('Keep this browser copy and replace the latest cloud copy?'))return;try{const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');cloudVersion=Number(remote.version)||0;cloudSyncPaused=false;const result=await saveCloudState(cloudVersion);if(!result?.saved)throw new Error('The cloud changed again. Retry after refreshing the conflict details.');cloudVersion=Number(result.version);cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('BROWSER COPY KEPT · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now the active copy.';setCloudButtons();await activateRealtime()}catch(e){cloudSyncPaused=true;cloudStatus('Could not resolve conflict: '+e.message)}};
-$('cloudResolveRemote').onclick=async()=>{if(!confirm('Replace this browser copy with the latest cloud copy?'))return;try{const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudApplyingRemote=false;cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('CLOUD COPY RESTORED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now following the latest cloud copy.';setCloudButtons();await activateRealtime()}catch(e){cloudApplyingRemote=false;cloudSyncPaused=true;cloudStatus('Could not restore cloud copy: '+e.message)}};
+$('cloudUseLocal').onclick=async()=>{
+ if(!cloudUser)return;
+ const remote=await getCloudState();if(remote){if(!confirm('A cloud dataset already exists. Replace it with this browser copy?'))return;cloudVersion=Number(remote.version)||0}
+ if(!confirm('Upload this browser copy to your PURGATORY cloud account? This becomes the starting copy for other devices.'))return;
+ try{
+  await googleHealthStatus();
+  if(hasLegacyGoogleHealthData())throw new Error('Legacy Google Health records could not be moved into the encrypted vault. No cloud upload was made.');
+  cloudSyncPaused=false;const snapshot=JSON.parse(JSON.stringify(db)),result=await saveCloudState(cloudVersion,snapshot);
+  if(!result?.saved){cloudStatus('Cloud changed during upload. Refreshing conflict details…');await refreshCloudChoice();return}
+  cloudVersion=Number(result.version);cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(snapshot);
+  cloudStatus('INITIAL CLOUD COPY CREATED · version '+cloudVersion);setCloudButtons();await activateRealtime();
+ }catch(error){cloudStatus('Upload failed. Local data remains safe. '+error.message)}
+};
+$('cloudUseRemote').onclick=async()=>{
+ if(!cloudUser||!confirm('Replace this browser dataset with the cloud copy? Your current browser copy will be replaced. Export a backup first if you may need it.'))return;
+ try{
+  const remote=await getCloudState();if(!remote)throw new Error('No cloud dataset found.');
+  cloudSyncEnabled=false;cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudApplyingRemote=false;
+  await googleHealthStatus();if(hasLegacyGoogleHealthData())throw new Error('Legacy health data could not be secured; the cloud copy remains untouched.');
+  cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);
+  cloudStatus('CLOUD COPY LOADED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser now follows the cloud dataset.';setCloudButtons();await activateRealtime();
+ }catch(error){cloudApplyingRemote=false;cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('Could not load cloud data: '+error.message)}
+};
+$('cloudResolveLocal').onclick=async()=>{
+ if(!confirm('Keep this browser copy and replace the latest cloud copy?'))return;
+ try{
+  const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');
+  await googleHealthStatus();if(hasLegacyGoogleHealthData())throw new Error('Legacy health data could not be moved to the encrypted vault.');
+  cloudVersion=Number(remote.version)||0;cloudSyncPaused=false;const snapshot=JSON.parse(JSON.stringify(db)),result=await saveCloudState(cloudVersion,snapshot);
+  if(!result?.saved)throw new Error('The cloud changed again. Refresh the conflict details and retry.');
+  cloudVersion=Number(result.version);cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(snapshot);
+  cloudStatus('BROWSER COPY KEPT · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now the active copy.';setCloudButtons();await activateRealtime();
+ }catch(error){cloudSyncPaused=true;cloudSyncEnabled=false;cloudStatus('Could not resolve conflict: '+error.message)}
+};
+$('cloudResolveRemote').onclick=async()=>{
+ if(!confirm('Replace this browser copy with the latest cloud copy?'))return;
+ try{
+  const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');
+  cloudSyncEnabled=false;cloudApplyingRemote=true;db=normalizeState(remote.data);localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudVersion=Number(remote.version)||0;cloudApplyingRemote=false;
+  await googleHealthStatus();if(hasLegacyGoogleHealthData())throw new Error('Legacy health data could not be moved to the encrypted vault.');
+  cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);
+  cloudStatus('CLOUD COPY RESTORED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is now following the latest cloud copy.';setCloudButtons();await activateRealtime();
+ }catch(error){cloudApplyingRemote=false;cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('Could not restore cloud copy: '+error.message)}
+};
 connectCloud().catch(error=>{cloudAuthStatus('CONNECTION ERROR');cloudStatus('Could not initialise cloud connection: '+error.message);console.error(error)});
 
 renderAll();initCalendarView();loadSpotifyEmbed();initResources();loadGameNews();
