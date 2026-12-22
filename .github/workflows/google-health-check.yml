@@ -6,17 +6,20 @@ on:
       - "index.html"
       - "fitness-core.js"
       - "tests/**"
-      - "supabase/functions/google-health/**"\n      - "supabase/functions/google-calendar/**"
+      - "supabase/functions/google-health/**"
+      - "supabase/functions/google-calendar/**"
       - "supabase/google-health.sql"
       - ".github/workflows/google-health-check.yml"
   push:
     branches:
+      - main
       - purgatory-fitness-system
     paths:
       - "index.html"
       - "fitness-core.js"
       - "tests/**"
       - "supabase/functions/google-health/**"
+      - "supabase/functions/google-calendar/**"
       - "supabase/google-health.sql"
       - ".github/workflows/google-health-check.yml"
 
@@ -35,7 +38,7 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
             .map(match => match[1])
             .filter(source => source.trim());
           if (scripts.length !== 1) throw new Error('Expected exactly one inline application script, found ' + scripts.length);
@@ -52,3 +55,5 @@ jobs:
           deno-version: v2.x
       - name: Type-check Google Health Edge Function
         run: deno check supabase/functions/google-health/index.ts
+      - name: Type-check Google Calendar Edge Function
+        run: deno check supabase/functions/google-calendar/index.ts
