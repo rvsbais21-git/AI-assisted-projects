@@ -1325,7 +1325,68 @@ function hasLegacyGoogleHealthDataInState(state){
  const data=state?.fitness?.googleHealth;
  return Boolean(data&&(Object.keys(data.daily||{}).length||(data.activities||[]).length));
 }
-async function refreshCloudChoice(){if(storageRecoveryRequired){cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('SYNC PAUSED — local storage is in recovery mode. Import a verified PURGATORY backup before reconnecting cloud sync.');$('cloudDecisionText').textContent='The corrupt local database has been preserved. Cloud actions are disabled to prevent overwriting the original local data.';return}const remote=await getCloudState();$('cloudActions').style.display='block';if(!remote){cloudVersion=0;cloudSyncEnabled=false;cloudSyncPaused=false;cloudStatus('ACCOUNT CONNECTED · cloud is empty');$('cloudDecisionText').textContent='No cloud dataset exists yet. '+describeData('This browser',localDataSummary())+' Upload this browser copy only if it is the dataset you want to use across devices.';setCloudButtons({local:true});return}cloudVersion=Number(remote.version)||0;const remoteData=normalizeState(remote.data),marker=readCloudSyncMarker();if(marker?.userId===cloudUser.id){const [localFingerprint,remoteFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(remoteData)]);if(localFingerprint===remoteFingerprint){cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(remoteData);cloudStatus('SYNCED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is synced with the cloud dataset.';setCloudButtons();await activateRealtime();return}if(localFingerprint===marker.fingerprint){cloudApplyingRemote=true;db=remoteData;localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudApplyingRemote=false;cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);cloudStatus('CLOUD UPDATED · version '+cloudVersion);$('cloudDecisionText').textContent='The newer cloud copy was loaded into this browser.';setCloudButtons();await activateRealtime();return}if(remoteFingerprint===marker.fingerprint){cloudSyncEnabled=true;cloudSyncPaused=false;await pushCloudChanges();if(!cloudSyncPaused)await activateRealtime();return}if(!mergeConcurrentFitnessState(remoteData)){cloudSyncEnabled=false;cloudSyncPaused=true;cloudStatus('SYNC PAUSED — unrelated data changed on both devices.');$('cloudDecisionText').textContent='Tasks, subjects, DSA records, habits or other non-Fitness data changed on both devices. Automatic merging is disabled to prevent data loss. Choose which copy to keep.';setCloudButtons({resolve:true});return}cloudSyncEnabled=true;cloudSyncPaused=false;cloudStatus('MERGING workout, Fitness ledger and daily records…');await pushCloudChanges();if(!cloudSyncPaused)await activateRealtime();return}cloudSyncEnabled=false;cloudSyncPaused=false;cloudStatus('ACCOUNT CONNECTED · cloud version '+cloudVersion);$('cloudDecisionText').textContent=describeData('This browser',localDataSummary())+' '+describeData('Cloud',cloudSummary(remoteData))+' Select the source to initialise this browser. No data has been overwritten.';setCloudButtons({local:true,remote:true})}
+async function refreshCloudChoice(){
+ if(storageRecoveryRequired){
+  cloudSyncEnabled=false;cloudSyncPaused=true;
+  cloudStatus('SYNC PAUSED — local storage is in recovery mode.');
+  $('cloudDecisionText').textContent='The corrupt local database has been preserved. Cloud actions are disabled to prevent overwriting the original local data.';
+  return;
+ }
+ cloudSyncEnabled=false;cloudSyncPaused=false;
+ const remote=await getCloudState();
+ $('cloudActions').style.display='block';
+ if(!remote){
+  cloudVersion=0;cloudStatus('ACCOUNT CONNECTED · cloud is empty');
+  $('cloudDecisionText').textContent='No cloud dataset exists yet. '+describeData('This browser',localDataSummary())+' Upload this browser copy only if it is the dataset you want to use across devices.';
+  setCloudButtons({local:true});return;
+ }
+ cloudVersion=Number(remote.version)||0;
+ const remoteData=normalizeState(remote.data),marker=readCloudSyncMarker();
+ if(marker?.userId===cloudUser.id){
+  const [localFingerprint,remoteFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(remoteData)]);
+  if(localFingerprint===remoteFingerprint){
+   await googleHealthStatus();
+   const cleanFingerprint=await cloudFingerprint(db);
+   if(cleanFingerprint!==remoteFingerprint){
+    const write=await saveCloudState(cloudVersion,JSON.parse(JSON.stringify(db)));
+    if(!write?.saved){await pauseCloudConflict('Legacy health data was secured, but the cloud changed before the cleaned copy could be saved. Refresh and resolve the latest versions.');return}
+    cloudVersion=Number(write.version)||cloudVersion;
+   }
+   cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(db);
+   cloudStatus('SYNCED · version '+cloudVersion);$('cloudDecisionText').textContent='This browser is synced with the cloud dataset.';
+   setCloudButtons();await activateRealtime();return;
+  }
+  if(localFingerprint===marker.fingerprint){
+   if(hasLegacyGoogleHealthDataInState(remoteData)){
+    await googleHealthRequest('storeLocalData',{data:remoteData.fitness.googleHealth});
+    delete remoteData.fitness.googleHealth;
+   }
+   cloudApplyingRemote=true;db=remoteData;localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudApplyingRemote=false;
+   await googleHealthStatus();
+   const cleaned=JSON.parse(JSON.stringify(db));
+   const write=await saveCloudState(cloudVersion,cleaned);
+   if(!write?.saved){await pauseCloudConflict('The latest cloud copy was loaded, but saving its encrypted-health-data migration conflicted with another update.');return}
+   cloudVersion=Number(write.version)||cloudVersion;cloudSyncEnabled=true;cloudSyncPaused=false;await rememberCloudSync(cleaned);
+   cloudStatus('CLOUD UPDATED · version '+cloudVersion);$('cloudDecisionText').textContent='The latest cloud copy was loaded. Legacy health records were moved to the encrypted server vault.';
+   setCloudButtons();await activateRealtime();return;
+  }
+  if(remoteFingerprint===marker.fingerprint){
+   await googleHealthStatus();
+   cloudSyncEnabled=true;cloudSyncPaused=false;await pushCloudChanges();
+   if(!cloudSyncPaused)await activateRealtime();return;
+  }
+  const baseSnapshot=marker.snapshot||null;
+  if(!mergeConcurrentFitnessState(remoteData,baseSnapshot)){
+   await pauseCloudConflict('Automatic three-way merge was refused because non-Fitness data or the same record changed on both devices, the merge base is unavailable, or legacy health data must first be secured. Both copies remain available; choose which copy to keep.');
+   return;
+  }
+  cloudSyncEnabled=true;cloudSyncPaused=false;cloudStatus('MERGING non-conflicting Fitness and daily changes…');
+  await pushCloudChanges();if(!cloudSyncPaused)await activateRealtime();return;
+ }
+ cloudSyncEnabled=false;cloudSyncPaused=false;cloudStatus('ACCOUNT CONNECTED · cloud version '+cloudVersion);
+ $('cloudDecisionText').textContent=describeData('This browser',localDataSummary())+' '+describeData('Cloud',cloudSummary(remoteData))+' Select the source to initialise this browser. No data has been overwritten.';
+ setCloudButtons({local:true,remote:true});
+}
 async function connectCloud(){
  if(!window.supabase?.createClient){cloudStatus('Supabase library did not load. Refresh and try again.');return}
  cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
