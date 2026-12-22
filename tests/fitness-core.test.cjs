@@ -52,7 +52,7 @@ test('three-way record merge preserves independent additions and rejects same-id
  assert.deepEqual(core.mergeByIdThreeWay(local,remote,base),[{id:'old',v:1},{id:'a',v:1},{id:'b',v:1}]);
  assert.equal(core.mergeByIdThreeWay([{id:'old',v:2}], [{id:'old',v:3}], base),null);
  assert.equal(core.mergeByIdThreeWay([{id:'x',v:1},{id:'x',v:2}],[],[]),null);
- assert.equal(core.mergeByIdThreeWay([{id:'x',v:1}],[],[]),null);
+ assert.deepEqual(core.mergeByIdThreeWay([{id:'x',v:1}],[],[]),[{id:'x',v:1}]);
 });
 test('three-way daily merge handles independent fields and nulls, rejects same-field conflict',()=>{
  const base={d:{sleep:7,weight:70}};
