@@ -148,12 +148,11 @@ async function storeHealthData(userId: string, value: Record<string, unknown>, e
   }
 }
 async function deleteHealthData(userId: string) {
-  // Keep a tombstone instead of physically deleting the row. This prevents an
-  // in-flight sync from recreating health data after the user has deleted it.
+  // A persistent tombstone prevents an already-running sync from recreating deleted data.
   for (let attempt = 0; attempt < 8; attempt++) {
     const existing = await healthDataRecordFor(userId)
     const now = new Date().toISOString()
-    const tombstone = {
+    const body = {
       data_iv: null,
       data_ciphertext: null,
       deleted_at: now,
@@ -167,7 +166,7 @@ async function deleteHealthData(userId: string) {
       try {
         result = await database('purgatory_google_health_data', {
           method: 'POST',
-          body: JSON.stringify({ user_id: userId, ...tombstone }),
+          body: JSON.stringify({ user_id: userId, ...body }),
         })
       } catch (error) {
         if ((error as any)?.status === 409 || (error as any)?.code === '23505') continue
@@ -177,7 +176,7 @@ async function deleteHealthData(userId: string) {
       result = await database(
         'purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId)
         + '&updated_at=eq.' + encodeURIComponent(existing.updated_at),
-        { method: 'PATCH', body: JSON.stringify(tombstone) },
+        { method: 'PATCH', body: JSON.stringify(body) },
       )
     }
     if (Array.isArray(result) && result.length === 1) return
