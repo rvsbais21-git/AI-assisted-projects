@@ -1370,7 +1370,15 @@ async function pushCloudChanges(){
  }catch(error){
   cloudStatus('SYNC ERROR — local changes are safe. '+(error.message||'Check your connection.'));
   console.error('PURGATORY cloud sync failed:',error);
- }finally{cloudPushInFlight=false}
+ }finally{
+  cloudPushInFlight=false;
+  if(cloudSyncEnabled&&!cloudSyncPaused){
+   try{
+    const [currentFingerprint,savedFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(snapshot)]);
+    if(currentFingerprint!==savedFingerprint)scheduleCloudSync();
+   }catch(error){console.error('Could not verify whether local edits remain unsynced:',error)}
+  }
+ }
 }
 async function activateRealtime(){if(cloudRealtimeChannel)await cloudClient.removeChannel(cloudRealtimeChannel);cloudRealtimeChannel=cloudClient.channel('purgatory-state-'+cloudUser.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'purgatory_state',filter:'user_id=eq.'+cloudUser.id},payload=>{if(!cloudSyncEnabled)return;const next=Number(payload.new?.version||0);if(JSON.stringify(payload.new?.data)===JSON.stringify(db)){cloudVersion=Math.max(cloudVersion,next);return}if(next>cloudVersion){refreshCloudChoice().catch(error=>{cloudSyncPaused=true;cloudStatus('SYNC PAUSED — automatic merge failed: '+(error.message||'Review both copies.'));setCloudButtons({resolve:true})})}}).subscribe();const files=await uploadPendingResourceFiles();if(files.failed)cloudStatus(files.failed+' PDF upload(s) need retry. Local copies remain safe.');else if(files.uploaded)cloudStatus(files.uploaded+' PDF(s) uploaded to private cloud storage. Local copies remain safe.')}
 function fitStable(value){if(Array.isArray(value))return value.map(fitStable);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,fitStable(value[k])]));return value}
@@ -1413,7 +1421,7 @@ function hasLegacyGoogleHealthDataInState(state){
  const data=state?.fitness?.googleHealth;
  return Boolean(data&&(Object.keys(data.daily||{}).length||(data.activities||[]).length));
 }
-async function refreshCloudChoice(){
+async function refreshCloudChoiceInternal(){
  if(storageRecoveryRequired){
   cloudSyncEnabled=false;cloudSyncPaused=true;
   cloudStatus('SYNC PAUSED — local storage is in recovery mode.');
@@ -1481,6 +1489,14 @@ async function refreshCloudChoice(){
  $('cloudDecisionText').textContent=describeData('This browser',localDataSummary())+' '+describeData('Cloud',cloudSummary(remoteData))+' Select the source to initialise this browser. No data has been overwritten.';
  setCloudButtons({local:true,remote:true});
 }
+let cloudRefreshInFlight=false;
+async function refreshCloudChoice(){
+ if(cloudRefreshInFlight)return;
+ cloudRefreshInFlight=true;
+ try{await refreshCloudChoiceInternal()}
+ finally{cloudRefreshInFlight=false}
+}
+
 async function connectCloud(){
  if(!window.supabase?.createClient){cloudStatus('Supabase library did not load. Refresh and try again.');return}
  cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
