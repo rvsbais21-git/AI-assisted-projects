@@ -543,7 +543,7 @@ async function syncHealthData(userId: string, timeZone: string) {
     ['steps', 'steps.interval.civil_start_time >= "' + start + '" AND steps.interval.civil_start_time < "' + endExclusive + '"', 1000, activityScope, true],
     ['distance', 'distance.interval.civil_start_time >= "' + start + '" AND distance.interval.civil_start_time < "' + endExclusive + '"', 1000, activityScope, true],
     ['weight', 'weight.sample_time.civil_time >= "' + start + '" AND weight.sample_time.civil_time < "' + endExclusive + '"', 1000, metricsScope, false],
-    ['daily-resting-heart-rate', 'dailyRestingHeartRate.date >= "' + start + '" AND dailyRestingHeartRate.date < "' + endExclusive + '"', 1000, metricsScope, false],
+    ['daily-resting-heart-rate', 'daily_resting_heart_rate.date >= "' + start + '" AND daily_resting_heart_rate.date < "' + endExclusive + '"', 1000, metricsScope, false],
     ['sleep', 'sleep.interval.civil_end_time >= "' + start + '" AND sleep.interval.civil_end_time < "' + endExclusive + '"', 25, sleepScope, true],
     ['exercise', 'exercise.interval.civil_start_time >= "' + start + '" AND exercise.interval.civil_start_time < "' + endExclusive + '"', 25, activityScope, true],
   ]
