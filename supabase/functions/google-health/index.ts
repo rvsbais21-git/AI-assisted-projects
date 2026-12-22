@@ -98,6 +98,8 @@ async function storeHealthData(userId: string, value: Record<string, unknown>) {
   const serialized = JSON.stringify(value)
   if (serialized.length > 2_000_000) throw new Error('Imported health data exceeds the 2 MB storage limit. Delete older imported data or sync a smaller range.')
   const encrypted = await encrypt(value, 'GOOGLE_HEALTH_DATA_ENCRYPTION_KEY')
+  const range = value.range as { from?: string; to?: string } | null | undefined
+  const record = value as Record<string, any>
   const result = await database('purgatory_google_health_data?on_conflict=user_id', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
@@ -105,9 +107,9 @@ async function storeHealthData(userId: string, value: Record<string, unknown>) {
       user_id: userId,
       data_iv: encrypted.iv,
       data_ciphertext: encrypted.ciphertext,
-      synced_at: value.syncedAt || new Date().toISOString(),
-      date_from: value.range?.from || null,
-      date_to: value.range?.to || null,
+      synced_at: record.syncedAt || new Date().toISOString(),
+      date_from: range?.from || null,
+      date_to: range?.to || null,
       updated_at: new Date().toISOString(),
     }),
   })
@@ -440,7 +442,7 @@ function mergeSyncWindow(existing: any, fresh: any, start: string, end: string, 
     if (!Object.keys(daily[date]).length) delete daily[date]
   }
   for (const [date, values] of Object.entries(fresh.daily || {})) daily[date] = { ...(daily[date] || {}), ...(values as any) }
-  let activities = Array.isArray(existing?.activities) ? existing.activities.slice() : []
+  let activities: any[] = Array.isArray(existing?.activities) ? existing.activities.slice() : []
   if (activeTypes.includes('exercise')) activities = activities.filter(item => !(item.date >= start && item.date <= end))
   const byId = new Map<string, any>()
   for (const item of [...activities, ...(fresh.activities || [])]) {
