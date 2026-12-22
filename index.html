@@ -1339,8 +1339,18 @@ async function pushCloudChanges(){
   if(!result?.saved){
    const remote=await getCloudState();
    if(!remote?.data){await pauseCloudConflict('The cloud copy changed or disappeared during this save. Refresh the cloud state before retrying.');return}
+   let remoteData=normalizeState(remote.data);
+   if(hasLegacyGoogleHealthDataInState(remoteData)){
+    try{
+     await googleHealthRequest('storeLocalData',{data:remoteData.fitness.googleHealth});
+     delete remoteData.fitness.googleHealth;
+     const migrated=await saveCloudState(Number(remote.version)||cloudVersion,remoteData);
+     if(!migrated?.saved){await pauseCloudConflict('Legacy cloud health data was secured, but the cloud changed during cleanup. Retry after refresh.');return}
+     cloudVersion=Number(migrated.version)||cloudVersion;
+    }catch(error){await pauseCloudConflict('Legacy cloud health data could not be moved into the encrypted vault: '+error.message);return}
+   }
    const marker=readCloudSyncMarker(),base=marker?.userId===cloudUser.id?marker.snapshot:null;
-   if(!mergeConcurrentFitnessState(remote.data,base)){
+   if(!mergeConcurrentFitnessState(remoteData,base)){
     await pauseCloudConflict('Automatic three-way merge was not safe. Conflicting workouts, weekly slots, XP awards, daily fields, or non-Fitness records were changed on both devices. Both copies remain available; choose one to keep.');
     return;
    }
@@ -1543,6 +1553,10 @@ $('cloudUseLocal').onclick=async()=>{
  const remote=await getCloudState();if(remote){if(!confirm('A cloud dataset already exists. Replace it with this browser copy?'))return;cloudVersion=Number(remote.version)||0}
  if(!confirm('Upload this browser copy to your PURGATORY cloud account? This becomes the starting copy for other devices.'))return;
  try{
+  if(remote?.data){
+   const remoteState=normalizeState(remote.data);
+   if(hasLegacyGoogleHealthDataInState(remoteState))await googleHealthRequest('storeLocalData',{data:remoteState.fitness.googleHealth});
+  }
   await googleHealthStatus();
   if(hasLegacyGoogleHealthData())throw new Error('Legacy Google Health records could not be moved into the encrypted vault. No cloud upload was made.');
   cloudSyncPaused=false;const snapshot=JSON.parse(JSON.stringify(db)),result=await saveCloudState(cloudVersion,snapshot);
@@ -1567,6 +1581,8 @@ $('cloudResolveLocal').onclick=async()=>{
  if(!confirm('Keep this browser copy and replace the latest cloud copy?'))return;
  try{
   const remote=await getCloudState();if(!remote)throw new Error('Cloud dataset is missing.');
+  const remoteState=normalizeState(remote.data);
+  if(hasLegacyGoogleHealthDataInState(remoteState))await googleHealthRequest('storeLocalData',{data:remoteState.fitness.googleHealth});
   await googleHealthStatus();if(hasLegacyGoogleHealthData())throw new Error('Legacy health data could not be moved to the encrypted vault.');
   cloudVersion=Number(remote.version)||0;cloudSyncPaused=false;const snapshot=JSON.parse(JSON.stringify(db)),result=await saveCloudState(cloudVersion,snapshot);
   if(!result?.saved)throw new Error('The cloud changed again. Refresh the conflict details and retry.');
