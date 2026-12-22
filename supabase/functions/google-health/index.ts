@@ -19,7 +19,15 @@ const required = (name: string) => {
 }
 const te = new TextEncoder()
 const td = new TextDecoder()
-const b64 = (value: Uint8Array) => btoa(String.fromCharCode(...value)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+function b64(value: Uint8Array) {
+  // Avoid spreading multi-megabyte health payloads into a single function call.
+  let binary = ''
+  const chunkSize = 0x8000
+  for (let offset = 0; offset < value.length; offset += chunkSize) {
+    binary += String.fromCharCode(...value.subarray(offset, Math.min(offset + chunkSize, value.length)))
+  }
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+}
 const un64 = (value: string) => Uint8Array.from(
   atob(value.replaceAll('-', '+').replaceAll('_', '/') + '='.repeat((4 - value.length % 4) % 4)),
   char => char.charCodeAt(0),
