@@ -14,7 +14,7 @@ create table if not exists public.purgatory_google_health_connections (
   updated_at timestamptz not null default now()
 );
 alter table public.purgatory_google_health_connections enable row level security;
-revoke all on public.purgatory_google_health_connections from anon, authenticated;
+revoke all on public.purgatory_google_health_connections from public, anon, authenticated;
 grant all on public.purgatory_google_health_connections to service_role;
 create index if not exists purgatory_google_health_last_sync_idx on public.purgatory_google_health_connections(last_sync_at);
 
@@ -31,7 +31,7 @@ create table if not exists public.purgatory_google_health_data (
   updated_at timestamptz not null default now()
 );
 alter table public.purgatory_google_health_data enable row level security;
-revoke all on public.purgatory_google_health_data from anon, authenticated;
+revoke all on public.purgatory_google_health_data from public, anon, authenticated;
 grant all on public.purgatory_google_health_data to service_role;
 
 -- Short-lived one-time OAuth state nonces prevent callback replay.
@@ -43,7 +43,7 @@ create table if not exists public.purgatory_google_health_oauth_states (
   created_at timestamptz not null default now()
 );
 alter table public.purgatory_google_health_oauth_states enable row level security;
-revoke all on public.purgatory_google_health_oauth_states from anon, authenticated;
+revoke all on public.purgatory_google_health_oauth_states from public, anon, authenticated;
 grant all on public.purgatory_google_health_oauth_states to service_role;
 create index if not exists purgatory_google_health_oauth_expiry_idx
   on public.purgatory_google_health_oauth_states(expires_at);
