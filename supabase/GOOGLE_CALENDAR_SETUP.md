@@ -37,7 +37,7 @@ Do not reuse the Health encryption key or state secret. Keep the Calendar encryp
 
 ## Database and Edge Function
 
-Apply `supabase/migrations/20261222220000_google_calendar_token_vault.sql`.
+Apply `supabase/migrations/20261222161230_google_calendar_token_vault.sql`.
 
 Deploy the `google-calendar` Edge Function with JWT gateway verification disabled because the function itself validates the signed-in Supabase user for every POST action. The OAuth callback is public but protected by HMAC-signed, one-time state and PKCE.
 
