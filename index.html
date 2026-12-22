@@ -1398,7 +1398,17 @@ async function refreshCloudChoice(){
   setCloudButtons({local:true});return;
  }
  cloudVersion=Number(remote.version)||0;
- const remoteData=normalizeState(remote.data),marker=readCloudSyncMarker();
+ let remoteData=normalizeState(remote.data);
+  if(hasLegacyGoogleHealthDataInState(remoteData)){
+   try{
+    await googleHealthRequest('storeLocalData',{data:remoteData.fitness.googleHealth});
+    delete remoteData.fitness.googleHealth;
+    const migrated=await saveCloudState(cloudVersion,remoteData);
+    if(!migrated?.saved){await pauseCloudConflict('Legacy cloud health records were copied to the encrypted vault, but the cloud copy changed during cleanup. Refresh and retry.');return}
+    cloudVersion=Number(migrated.version)||cloudVersion;
+   }catch(error){await pauseCloudConflict('Legacy cloud health records could not be migrated safely: '+error.message);return}
+  }
+  const marker=readCloudSyncMarker();
  if(marker?.userId===cloudUser.id){
   const [localFingerprint,remoteFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(remoteData)]);
   if(localFingerprint===remoteFingerprint){
@@ -1414,10 +1424,6 @@ async function refreshCloudChoice(){
    setCloudButtons();await activateRealtime();return;
   }
   if(localFingerprint===marker.fingerprint){
-   if(hasLegacyGoogleHealthDataInState(remoteData)){
-    await googleHealthRequest('storeLocalData',{data:remoteData.fitness.googleHealth});
-    delete remoteData.fitness.googleHealth;
-   }
    cloudApplyingRemote=true;db=remoteData;localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();cloudApplyingRemote=false;
    await googleHealthStatus();
    const cleaned=JSON.parse(JSON.stringify(db));
