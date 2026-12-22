@@ -48,6 +48,10 @@ Sync begins only after you choose the initial source. Choosing **UPLOAD THIS BRO
 
 For automatic assistant access to the structured cloud records, follow [MCP_SETUP.md](MCP_SETUP.md).
 
+## Google Health API (optional Fitness integration)
+
+See [GOOGLE_HEALTH_SETUP.md](GOOGLE_HEALTH_SETUP.md) for the separate OAuth client, private token vault migration, Edge Function deployment and required secrets. The integration is not active until those steps are completed.
+
 ## Credentials and backups
 
 Use only the Project URL and Publishable key (or legacy anon key) in the website. Never put a service-role key, database password, OAuth client secret, or access token in PURGATORY or this public repository.
