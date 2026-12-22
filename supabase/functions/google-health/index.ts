@@ -117,9 +117,18 @@ async function deleteHealthData(userId: string) {
   await database('purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' })
 }
 
+async function hmacKey() {
+  const secret = required('GOOGLE_HEALTH_STATE_SECRET')
+  if (secret.length < 32) throw new Error('GOOGLE_HEALTH_STATE_SECRET must contain at least 32 characters.')
+  return crypto.subtle.importKey('raw', te.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
+}
 async function hmac(value: string) {
-  const key = await crypto.subtle.importKey('raw', te.encode(required('GOOGLE_HEALTH_STATE_SECRET')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const key = await hmacKey()
   return b64(new Uint8Array(await crypto.subtle.sign('HMAC', key, te.encode(value))))
+}
+async function verifyHmac(value: string, signature: string) {
+  const key = await hmacKey()
+  try { return await crypto.subtle.verify('HMAC', key, un64(signature), te.encode(value)) } catch { return false }
 }
 async function newOAuthState(userId: string) {
   const payload = b64(te.encode(JSON.stringify({ sub: userId, iat: Date.now(), nonce: crypto.randomUUID() })))
@@ -136,7 +145,7 @@ async function newOAuthState(userId: string) {
 async function consumeOAuthState(value: string) {
   const parts = value.split('.')
   if (parts.length !== 2 || parts[0].length > 2048) throw new Error('Invalid Google authorization state.')
-  if (await hmac(parts[0]) !== parts[1]) throw new Error('Google authorization state signature is invalid.')
+  if (!(await verifyHmac(parts[0], parts[1]))) throw new Error('Google authorization state signature is invalid.')
   let payload: any
   try { payload = JSON.parse(td.decode(un64(parts[0]))) } catch { throw new Error('Google authorization state is malformed.') }
   if (typeof payload.sub !== 'string' || typeof payload.nonce !== 'string' || !Number.isFinite(payload.iat)) {
@@ -330,6 +339,28 @@ async function listDataPoints(access: string, type: string, filter: string, page
   }
   throw new Error('Google returned more than 100 pages for ' + type + '. No partial import was saved; narrow the sync range and retry.')
 }
+function mergeLegacyHealthData(existing: any, legacy: any) {
+  const daily: Record<string, any> = {}
+  const days = new Set([...Object.keys(legacy?.daily || {}), ...Object.keys(existing?.daily || {})])
+  for (const day of days) daily[day] = { ...(legacy?.daily?.[day] || {}), ...(existing?.daily?.[day] || {}) }
+  const byId = new Map<string, any>()
+  for (const item of [...(legacy?.activities || []), ...(existing?.activities || [])]) {
+    const id = String(item.id || JSON.stringify(item))
+    if (!byId.has(id)) byId.set(id, item)
+    else byId.set(id, { ...byId.get(id), ...item })
+  }
+  const activities = [...byId.values()].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+  if (activities.length > 5000) throw new Error('Imported exercise history exceeds 5,000 sessions. Export an encrypted copy before reducing old records.')
+  const existingTime = Date.parse(existing?.syncedAt || '') || 0
+  const legacyTime = Date.parse(legacy?.syncedAt || '') || 0
+  return {
+    daily,
+    activities,
+    syncedAt: new Date(Math.max(Date.now(), existingTime, legacyTime)).toISOString(),
+    range: existing?.range || legacy?.range || null,
+    migratedFromLocalStorageAt: new Date().toISOString(),
+  }
+}
 function mergeSyncWindow(existing: any, fresh: any, start: string, end: string, activeTypes: string[]) {
   const daily: Record<string, any> = { ...(existing?.daily || {}) }
   const fields: Record<string, string[]> = {
@@ -368,14 +399,14 @@ async function syncHealthData(userId: string, timeZone: string) {
     ['steps', 'steps.interval.civil_start_time >= "' + start + '" AND steps.interval.civil_start_time < "' + endExclusive + '"', 1000, activityScope, true],
     ['distance', 'distance.interval.civil_start_time >= "' + start + '" AND distance.interval.civil_start_time < "' + endExclusive + '"', 1000, activityScope, true],
     ['weight', 'weight.sample_time.civil_time >= "' + start + '" AND weight.sample_time.civil_time < "' + endExclusive + '"', 1000, metricsScope, false],
-    ['daily-resting-heart-rate', 'daily_resting_heart_rate.date >= "' + start + '" AND daily_resting_heart_rate.date < "' + endExclusive + '"', 1000, metricsScope, false],
+    ['daily-resting-heart-rate', 'dailyRestingHeartRate.date >= "' + start + '" AND dailyRestingHeartRate.date < "' + endExclusive + '"', 1000, metricsScope, false],
     ['sleep', 'sleep.interval.civil_end_time >= "' + start + '" AND sleep.interval.civil_end_time < "' + endExclusive + '"', 25, sleepScope, true],
     ['exercise', 'exercise.interval.civil_start_time >= "' + start + '" AND exercise.interval.civil_start_time < "' + endExclusive + '"', 25, activityScope, true],
   ]
   const granted = new Set(String(record?.scopes || '').split(/\s+/).filter(Boolean))
   const active = specs.filter(spec => granted.has(spec[3]))
   const unavailableTypes = specs.filter(spec => !granted.has(spec[3])).map(spec => spec[0])
-  if (!active.length) throw new Error('No read-only Google Health data permissions were granted. Reconnect and allow at least one category.')
+  if (!active.length) throw new Error('No read-only Google Health data permissions were granted. Reconnect and allow at least one category. Existing imported data was not deleted.')
   const responses = await Promise.all(active.map(spec => listDataPoints(access, spec[0], spec[1], spec[2], spec[4])))
   const fresh = { daily: {} as Record<string, any>, activities: [] as any[] }
   active.forEach((spec, index) => {
@@ -395,7 +426,9 @@ async function syncHealthData(userId: string, timeZone: string) {
   const previous = await healthDataFor(userId)
   const result = mergeSyncWindow(previous, fresh, start, end, active.map(spec => spec[0]))
   await storeHealthData(userId, result)
-  return { ...result, from: start, to: end, availableTypes: active.map(spec => spec[0]), unavailableTypes, storage: 'encrypted-server-vault' }
+  const syncedAt = new Date().toISOString()
+  await saveConnection(userId, { last_sync_at: syncedAt, last_sync_from: start, last_sync_to: end, last_error: null })
+  return { ...result, syncedAt, from: start, to: end, availableTypes: active.map(spec => spec[0]), unavailableTypes, storage: 'encrypted-server-vault' }
 }
 
 function safeFrontendUrl() {
@@ -409,6 +442,8 @@ async function oauthCallback(request: Request) {
   const url = new URL(request.url)
   const frontend = safeFrontendUrl()
   if (url.searchParams.has('error')) {
+    const state = url.searchParams.get('state')
+    if (state) await consumeOAuthState(state).catch(() => null)
     return Response.redirect(frontend + '?googleHealth=denied#fitness', 303)
   }
   try {
@@ -436,14 +471,18 @@ async function oauthCallback(request: Request) {
       token_ciphertext: encrypted.ciphertext,
       google_user_id: identity.legacyUserId || null,
       health_user_id: identity.healthUserId,
-      scopes: tokens.scope || '',
+      scopes: tokens.scope || [
+        'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
+        'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+        'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
+      ].join(' '),
       connected_at: new Date().toISOString(),
       last_error: null,
     })
     return Response.redirect(frontend + '?googleHealth=connected#fitness', 303)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Google connection failed.'
-    const code = message.includes('not linked') ? 'account_not_linked' : 'connection_failed'
+    const code = message.includes('not linked') ? 'account_not_linked' : /scope|permission|ACCESS_TOKEN_SCOPE_INSUFFICIENT|PERMISSION_DENIED/i.test(message) ? 'permission_missing' : 'connection_failed'
     return Response.redirect(frontend + '?googleHealth=' + code + '#fitness', 303)
   }
 }
@@ -518,7 +557,7 @@ Deno.serve(async (request: Request) => {
       }
       if (Object.keys(data.daily).length > 4000 || data.activities.length > 5000) return json({ error: 'Legacy Google Health data is too large to migrate safely.' }, 413)
       const previous = await healthDataFor(userId)
-      const merged = mergeSyncWindow(previous, data, '0000-01-01', '9999-12-31', ['steps', 'distance', 'weight', 'daily-resting-heart-rate', 'sleep', 'exercise'])
+      const merged = mergeLegacyHealthData(previous, data)
       await storeHealthData(userId, merged)
       return json({ migrated: true, dailyRecords: Object.keys(data.daily).length, activities: data.activities.length })
     }
