@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>PURGATORY — Privacy and Google Health data</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0b0e;--panel:#15151b;--line:#303039;--text:#eeeaf0;--muted:#aaa5af;--red:#c52e48}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 Inter,system-ui,sans-serif}
+main{width:min(900px,calc(100% - 36px));margin:40px auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--red)}
+h1,h2{line-height:1.2}h1{font-size:30px}h2{font-size:18px;margin-top:28px}p,li{color:var(--muted)}a{color:#f39aaa}
+.notice{padding:14px;border:1px solid var(--line);background:#0d0d12}code{overflow-wrap:anywhere}
+</style></head>
+<body><main>
+<h1>PURGATORY privacy notice</h1>
+<p>Last updated: 22 December 2026</p>
+<div class="notice"><strong>Google Health API Limited Use statement</strong><p>The use of information received from Google Health API and/or Developer Tools will adhere to the Google Health API Developer and User Data Policy, including the Limited Use requirements.</p></div>
+<h2>Data accessed</h2>
+<p>When you explicitly connect Google Health and approve the requested read-only permissions, PURGATORY can access activity and fitness records (steps, distance and exercise sessions), sleep sessions, body weight, and daily resting heart rate. The exact records available depend on your Google Health account, connected devices, and permissions you grant.</p>
+<h2>Purpose and use</h2>
+<p>PURGATORY imports this information into the Fitness dashboard so you can review activity, sleep, measurements and training history in one place. Imported exercise records are not treated as completed programme workouts and do not award XP. PURGATORY does not use Google Health data for advertising, profiling for credit, sale, or unrelated purposes.</p>
+<h2>Storage and sharing</h2>
+<p>Imported records are stored in this browser's PURGATORY local data. If you separately enable PURGATORY cloud synchronisation, the application dataset (including imported Google Health records) is copied to your private Supabase account so it can be used across your devices. Supabase processes and stores that cloud copy on PURGATORY's behalf. Row-level security restricts the cloud dataset to your signed-in account.</p>
+<p>Google OAuth access and refresh tokens are encrypted with AES-GCM before storage in a private Supabase token table. The token table is not readable by browser roles. The current application does not separately encrypt the imported health metrics inside browser localStorage; protect the device with its operating-system account and full-disk encryption. Do not use this integration on a shared or untrusted device.</p>
+<p>PURGATORY does not intentionally disclose this data to other people. The cloud provider processes the data only to provide the cloud-sync feature you choose. No advertising or analytics provider receives Google Health records through this integration.</p>
+<h2>Retention and deletion</h2>
+<ul>
+<li>Disconnect Google Health revokes the stored Google refresh token and deletes the encrypted token record from PURGATORY's token vault. Previously imported records remain in PURGATORY until you delete them.</li>
+<li>Use <strong>DELETE IMPORTED DATA</strong> in Fitness to remove Google Health records from the current PURGATORY dataset. If cloud sync is active, the deletion is synced to your private cloud copy.</li>
+<li>Use Data → EXPORT JSON before deleting if you need a copy. Deleting your PURGATORY account or cloud data is separate from deleting data held by Google.</li>
+<li>To revoke PURGATORY's Google permission independently, visit your Google Account's third-party connections and remove PURGATORY.</li>
+</ul>
+<h2>Security and limitations</h2>
+<p>OAuth secrets remain on the Supabase Edge Function, not in the public GitHub Pages code. OAuth state is HMAC-signed and short-lived. Health API access is read-only. Sync is user-triggered and imports a rolling 90-day window. No background polling or webhook subscription is configured.</p>
+<p>This is a personal project, not a medical device or clinical service. Do not use it for diagnosis, treatment, emergency decisions or medical monitoring. Data availability and accuracy depend on Google Health and connected devices.</p>
+<h2>Google policies</h2>
+<p>See the <a href="https://developers.google.com/health/policies/health-api-developer-user-data-policy" rel="noopener">Google Health API Developer and User Data Policy</a> and <a href="https://developers.google.com/health/scopes" rel="noopener">Google Health API scopes</a>.</p>
+</main></body></html>
