@@ -55,17 +55,19 @@ async function authenticatedUser(request: Request) {
   return user.id as string
 }
 
-async function encryptionKey() {
-  const material = await crypto.subtle.digest('SHA-256', te.encode(required('GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY')))
+async function encryptionKey(secretName = 'GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY') {
+  const secret = required(secretName)
+  if (secret.length < 32) throw new Error(secretName + ' must contain at least 32 characters.')
+  const material = await crypto.subtle.digest('SHA-256', te.encode(secret))
   return crypto.subtle.importKey('raw', material, 'AES-GCM', false, ['encrypt', 'decrypt'])
 }
-async function encrypt(value: unknown) {
+async function encrypt(value: unknown, secretName = 'GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY') {
   const iv = crypto.getRandomValues(new Uint8Array(12))
-  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await encryptionKey(), te.encode(JSON.stringify(value)))
+  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await encryptionKey(secretName), te.encode(JSON.stringify(value)))
   return { iv: b64(iv), ciphertext: b64(new Uint8Array(cipher)) }
 }
-async function decrypt(iv: string, ciphertext: string) {
-  const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(iv) }, await encryptionKey(), un64(ciphertext))
+async function decrypt(iv: string, ciphertext: string, secretName = 'GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY') {
+  const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(iv) }, await encryptionKey(secretName), un64(ciphertext))
   return JSON.parse(td.decode(clear))
 }
 
@@ -90,12 +92,12 @@ async function healthDataFor(userId: string) {
   const rows = await database('purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId) + '&select=*')
   const row = rows?.[0]
   if (!row?.data_iv || !row?.data_ciphertext) return null
-  return await decrypt(row.data_iv, row.data_ciphertext)
+  return await decrypt(row.data_iv, row.data_ciphertext, 'GOOGLE_HEALTH_DATA_ENCRYPTION_KEY')
 }
 async function storeHealthData(userId: string, value: Record<string, unknown>) {
   const serialized = JSON.stringify(value)
   if (serialized.length > 2_000_000) throw new Error('Imported health data exceeds the 2 MB storage limit. Delete older imported data or sync a smaller range.')
-  const encrypted = await encrypt(value)
+  const encrypted = await encrypt(value, 'GOOGLE_HEALTH_DATA_ENCRYPTION_KEY')
   const result = await database('purgatory_google_health_data?on_conflict=user_id', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
@@ -124,6 +126,7 @@ async function newOAuthState(userId: string) {
   const state = payload + '.' + await hmac(payload)
   const decoded = JSON.parse(td.decode(un64(payload)))
   const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString()
+  await database('purgatory_google_health_oauth_states?expires_at=lt.' + encodeURIComponent(new Date().toISOString()), { method: 'DELETE' }).catch(() => null)
   await database('purgatory_google_health_oauth_states', {
     method: 'POST',
     body: JSON.stringify({ nonce: decoded.nonce, user_id: userId, expires_at: expiresAt }),
@@ -234,7 +237,8 @@ function normalizeDataPoints(type: string, points: any[]) {
     ? [...points].sort((left, right) => Date.parse(left.weight?.sampleTime?.physicalTime || '') - Date.parse(right.weight?.sampleTime?.physicalTime || ''))
     : points
   for (const point of ordered) {
-    const value = point[type.replaceAll('-', '')] || point[type] || {}
+    const unionKey: Record<string, string> = { 'daily-resting-heart-rate': 'dailyRestingHeartRate' }
+    const value = point[unionKey[type] || type] || point[type] || {}
     const interval = value.interval || {}
     const sampleTime = value.sampleTime || {}
     const day = type === 'sleep'
@@ -364,7 +368,7 @@ async function syncHealthData(userId: string, timeZone: string) {
     ['steps', 'steps.interval.civil_start_time >= "' + start + '" AND steps.interval.civil_start_time < "' + endExclusive + '"', 1000, activityScope, true],
     ['distance', 'distance.interval.civil_start_time >= "' + start + '" AND distance.interval.civil_start_time < "' + endExclusive + '"', 1000, activityScope, true],
     ['weight', 'weight.sample_time.civil_time >= "' + start + '" AND weight.sample_time.civil_time < "' + endExclusive + '"', 1000, metricsScope, false],
-    ['daily-resting-heart-rate', 'daily_resting_heart_rate.date >= "' + start + '" AND daily_resting_heart_rate.date < "' + endExclusive + '"', 1000, metricsScope, true],
+    ['daily-resting-heart-rate', 'daily_resting_heart_rate.date >= "' + start + '" AND daily_resting_heart_rate.date < "' + endExclusive + '"', 1000, metricsScope, false],
     ['sleep', 'sleep.interval.civil_end_time >= "' + start + '" AND sleep.interval.civil_end_time < "' + endExclusive + '"', 25, sleepScope, true],
     ['exercise', 'exercise.interval.civil_start_time >= "' + start + '" AND exercise.interval.civil_start_time < "' + endExclusive + '"', 25, activityScope, true],
   ]
