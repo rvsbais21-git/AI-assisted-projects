@@ -519,7 +519,9 @@ function mergeSyncWindow(existing: any, fresh: any, start: string, end: string, 
   return { daily, activities, syncedAt: new Date().toISOString(), range: { from: start, to: end } }
 }
 async function syncHealthData(userId: string, timeZone: string) {
+  const startedAt = Date.now()
   const { access, record } = await accessFor(userId)
+  const initialRow = await healthDataRecordFor(userId)
   const end = civilToday(timeZone)
   const start = addCivilDays(end, -89)
   const endExclusive = addCivilDays(end, 1)
@@ -554,10 +556,29 @@ async function syncHealthData(userId: string, timeZone: string) {
     }
     fresh.activities.push(...normalized.activities)
   })
-  const previous = await healthDataFor(userId)
-  const result = mergeSyncWindow(previous, fresh, start, end, active.map(spec => spec[0]))
-  await storeHealthData(userId, result)
-  const syncedAt = new Date().toISOString()
+  let result: any = null
+  let saved = false
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const latestRow = attempt === 0 ? initialRow : await healthDataRecordFor(userId)
+    if (latestRow?.deleted_at && Date.parse(latestRow.deleted_at) >= startedAt) {
+      throw new Error('Imported health data was deleted while this sync was running. The deletion was preserved; start a new sync only if you want to import the data again.')
+    }
+    const latest = await decryptHealthDataRow(latestRow)
+    const latestSyncAt = Date.parse(latest?.syncedAt || '') || 0
+    if (latestSyncAt > startedAt) {
+      throw new Error('A newer Google Health sync completed first. Its data was preserved; refresh the Fitness view.')
+    }
+    result = mergeSyncWindow(latest, fresh, start, end, active.map(spec => spec[0]))
+    try {
+      await storeHealthData(userId, result, latestRow?.updated_at || null)
+      saved = true
+      break
+    } catch (error) {
+      if ((error as any)?.code !== 'HEALTH_DATA_CONFLICT') throw error
+    }
+  }
+  if (!saved) throw new Error('Google Health data changed repeatedly while syncing. No partial results were saved; retry.')
+  const syncedAt = String(result.syncedAt)
   await saveConnection(userId, { last_sync_at: syncedAt, last_sync_from: start, last_sync_to: end, last_error: null })
   return { ...result, syncedAt, from: start, to: end, availableTypes: active.map(spec => spec[0]), unavailableTypes, storage: 'encrypted-server-vault' }
 }
@@ -680,9 +701,13 @@ Deno.serve(async (request: Request) => {
     if (body.action === 'storeLocalData') {
       if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) return json({ error: 'Legacy Google Health data is malformed.' }, 400)
       const data = sanitizeLegacyHealthData(body.data)
-      const previous = await healthDataFor(userId)
+      const previousRow = await healthDataRecordFor(userId)
+      if (previousRow?.deleted_at) {
+        return json({ migrated: false, deletedPreviously: true, error: 'These legacy browser records were not restored because imported health data was previously deleted from PURGATORY. Delete the old local copy instead of re-importing it.' }, 409)
+      }
+      const previous = await decryptHealthDataRow(previousRow)
       const merged = mergeLegacyHealthData(previous, data)
-      await storeHealthData(userId, merged)
+      await storeHealthData(userId, merged, previousRow?.updated_at || null)
       return json({ migrated: true, dailyRecords: Object.keys(data.daily).length, activities: data.activities.length })
     }
     if (body.action === 'sync') {
