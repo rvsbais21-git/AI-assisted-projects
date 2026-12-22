@@ -66,3 +66,17 @@ begin
   end if;
 end
 $$;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.purgatory_google_health_data'::regclass
+      and conname = 'purgatory_google_health_data_tombstone_check'
+  ) then
+    alter table public.purgatory_google_health_data
+      add constraint purgatory_google_health_data_tombstone_check
+      check (deleted_at is null or (data_iv is null and data_ciphertext is null));
+  end if;
+end
+$$;
