@@ -26,7 +26,7 @@ h1,h2{line-height:1.2}h1{font-size:30px}h2{font-size:18px;margin-top:28px}p,li{c
 <h2>Retention and deletion</h2>
 <ul>
 <li><strong>Disconnect Google Health</strong> requests revocation of the stored Google refresh token. PURGATORY deletes the stored OAuth token row only after Google's revocation endpoint confirms success. If revocation fails, the credentials are retained so you can retry. Previously imported metrics remain in the encrypted vault.</li>
-<li><strong>DELETE IMPORTED DATA</strong> deletes the encrypted health-data row from PURGATORY. It does not delete records from Google Health.</li>
+<li><strong>DELETE IMPORTED DATA</strong> removes the encrypted health-data ciphertext from PURGATORY and retains a minimal deletion timestamp to prevent an in-flight sync from restoring the deleted records. It does not delete records from Google Health. A later sync started after the deletion is an explicit new import and may create a new encrypted dataset.</li>
 <li>Deleting your PURGATORY account cascades deletion of the account's token-vault, health-data and OAuth-state rows from Supabase. Account deletion does not automatically clear browser localStorage, downloaded backups, or revoke a still-valid Google grant. Clear browser data and backups separately, and revoke PURGATORY from your Google Account's third-party connections if necessary.</li>
 <li>Disconnecting Google access does not delete previously imported metrics. Deleting imported metrics does not revoke Google access. These are separate actions.</li>
 </ul>
