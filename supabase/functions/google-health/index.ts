@@ -1,30 +1,535 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 
-const API='https://health.googleapis.com/v4'
-const cors={'Access-Control-Allow-Origin':Deno.env.get('FRONTEND_ORIGIN')||'https://rvsbais21-git.github.io','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Vary':'Origin'}
-const json=(v:unknown,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}})
-const required=(k:string)=>{const v=Deno.env.get(k);if(!v)throw new Error('Missing server secret: '+k);return v}
-const te=new TextEncoder(),td=new TextDecoder()
-const b64=(v:Uint8Array)=>btoa(String.fromCharCode(...v)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
-const un64=(v:string)=>Uint8Array.from(atob(v.replaceAll('-','+').replaceAll('_','/')+'='.repeat((4-v.length%4)%4)),c=>c.charCodeAt(0))
-async function sign(v:string){const k=await crypto.subtle.importKey('raw',te.encode(required('GOOGLE_HEALTH_STATE_SECRET')),{name:'HMAC',hash:'SHA-256'},false,['sign']);return b64(new Uint8Array(await crypto.subtle.sign('HMAC',k,te.encode(v))))}
-async function stateFor(uid:string){const p=b64(te.encode(JSON.stringify({sub:uid,iat:Date.now(),nonce:crypto.randomUUID()})));return p+'.'+await sign(p)}
-async function verifyState(v:string){const parts=v.split('.');if(parts.length!==2)throw Error('Invalid OAuth state');const expected=await sign(parts[0]);if(expected!==parts[1])throw Error('Invalid OAuth state signature');const p=JSON.parse(td.decode(un64(parts[0])));if(typeof p.sub!=='string'||Date.now()-p.iat>600000||p.iat>Date.now()+60000)throw Error('OAuth state expired');return p}
-async function key(){return crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',te.encode(required('GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY'))),'AES-GCM',false,['encrypt','decrypt'])}
-async function encrypt(v:unknown){const iv=crypto.getRandomValues(new Uint8Array(12));const out=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(),te.encode(JSON.stringify(v)));return{iv:b64(iv),ciphertext:b64(new Uint8Array(out))}}
-async function decrypt(iv:string,c:string){return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(iv)},await key(),un64(c))))}
-const base=()=>required('SUPABASE_URL').replace(/\/$/,'')
-const service=()=>required('SUPABASE_SERVICE_ROLE_KEY')
-async function db(path:string,init:RequestInit={}){const r=await fetch(base()+'/rest/v1/'+path,{...init,headers:{apikey:service(),Authorization:'Bearer '+service(),'Content-Type':'application/json',Prefer:'return=representation',...(init.headers||{})}});const d=await r.json().catch(()=>null);if(!r.ok)throw Error(d?.message||'Database error '+r.status);return d}
-async function user(req:Request){const bearer=req.headers.get('Authorization')?.replace(/^Bearer\s+/i,'');if(!bearer)throw Error('Sign in to PURGATORY first');const r=await fetch(base()+'/auth/v1/user',{headers:{apikey:required('SUPABASE_ANON_KEY'),Authorization:'Bearer '+bearer}});if(!r.ok)throw Error('PURGATORY session expired');const u=await r.json();if(!u.id)throw Error('User identity missing');return String(u.id)}
-async function row(uid:string){const x=await db('purgatory_google_health_connections?user_id=eq.'+encodeURIComponent(uid)+'&select=*');return x?.[0]||null}
-async function save(uid:string,v:Record<string,unknown>){const existing=await row(uid);if(existing)return db('purgatory_google_health_connections?user_id=eq.'+encodeURIComponent(uid),{method:'PATCH',body:JSON.stringify({...v,updated_at:new Date().toISOString()})});return db('purgatory_google_health_connections',{method:'POST',body:JSON.stringify({user_id:uid,...v})})}
-async function tokenRequest(p:URLSearchParams){const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p});const d=await r.json();if(!r.ok)throw Error(d.error_description||d.error||'Google token exchange failed');return d}
-async function api(access:string,path:string){const r=await fetch(API+'/'+path,{headers:{Authorization:'Bearer '+access,Accept:'application/json'}});const d=await r.json().catch(()=>({}));if(!r.ok){if(d?.error?.status==='ACCOUNT_NOT_LINKED')throw Error('Link this account in the Google Health mobile app first');if(r.status===401)throw Error('Google authorization expired; reconnect');throw Error(d?.error?.message||'Google Health API error '+r.status)}return d}
-async function accessFor(uid:string){const r=await row(uid);if(!r?.token_iv||!r?.token_ciphertext)throw Error('Google Health is not connected');const t=await decrypt(r.token_iv,r.token_ciphertext);if(t.expires_at>Date.now()+90000)return{access:t.access_token,record:r,tokens:t};if(!t.refresh_token)throw Error('Reconnect Google Health');const n=await tokenRequest(new URLSearchParams({client_id:required('GOOGLE_HEALTH_CLIENT_ID'),client_secret:required('GOOGLE_HEALTH_CLIENT_SECRET'),refresh_token:t.refresh_token,grant_type:'refresh_token'}));const next={...t,access_token:n.access_token,expires_at:Date.now()+Number(n.expires_in||3600)*1000};const e=await encrypt(next);await save(uid,{token_iv:e.iv,token_ciphertext:e.ciphertext,scopes:n.scope||r.scopes});return{access:next.access_token,record:r,tokens:next}}
-async function list(access:string,type:string,filter:string,size:number,reconcile=false){let all:any[]=[],page='';for(let i=0;i<40;i++){const q=new URLSearchParams({filter,pageSize:String(size)});if(page)q.set('pageToken',page);const d=await api(access,'users/me/dataTypes/'+type+'/dataPoints'+(reconcile?':reconcile':'')+'?'+q);all.push(...(d.dataPoints||[]));page=d.nextPageToken||'';if(!page)break}return all}
-const n=(v:any)=>{const x=Number(v);return Number.isFinite(x)?x:null}
-function normalize(type:string,points:any[]){const daily:Record<string,any>={},activities:any[]=[],ordered=type==='weight'?[...points].sort((a,b)=>Date.parse(a.weight?.sampleTime?.physicalTime||'')-Date.parse(b.weight?.sampleTime?.physicalTime||'')):points;for(const p of ordered){const k=type==='daily-resting-heart-rate'?'dailyRestingHeartRate':type.replaceAll('-',''),v=p[k]||p[type]||{},iv=v.interval||{},civil=(type==='sleep'?(iv.civilEndTime?.date||iv.civilStartTime?.date):(iv.civilStartTime?.date||iv.civilEndTime?.date))||v.sampleTime?.civilTime?.date||v.date||{};const raw=type==='sleep'?(iv.endTime||iv.civilEndTime):(iv.startTime||iv.civilStartTime||v.sampleTime?.physicalTime||v.sampleTime?.civilTime);const day=civil.year?String(civil.year)+'-'+String(civil.month).padStart(2,'0')+'-'+String(civil.day).padStart(2,'0'):(typeof raw==='string'?raw.slice(0,10):'');if(type==='exercise'){const s=iv.startTime||null,e=iv.endTime||null;activities.push({id:p.dataPointName||p.name||type+':'+(s||day),date:day,startTime:s,endTime:e,durationMinutes:s&&e?Math.max(0,(Date.parse(e)-Date.parse(s))/60000):null,exerciseType:v.exerciseType||'unknown',displayName:v.displayName||null,calories:n(v.metricsSummary?.caloriesKcal),source:'google-health'});continue}if(!day)continue;daily[day]??={};let field='',value:number|null=null,mode='last';if(type==='steps'){field='steps';value=n(v.count);mode='sum'}else if(type==='distance'){field='distanceMeters';const millimeters=n(v.millimeters);value=millimeters!==null?millimeters/1000:n(v.meters);mode='sum'}else if(type==='weight'){field='weightKg';const grams=n(v.weightGrams);value=grams!==null?grams/1000:n(v.kilograms)}else if(type==='daily-resting-heart-rate'){field='restingHeartRate';value=n(v.beatsPerMinute)}else if(type==='sleep'){field='sleepMinutes';value=n(v.summary?.minutesAsleep);if(value===null&&iv.startTime&&iv.endTime)value=(Date.parse(iv.endTime)-Date.parse(iv.startTime))/60000;mode='sum'}if(field&&value!==null)daily[day][field]=mode==='sum'?(daily[day][field]||0)+value:value}return{daily,activities}}
-async function sync(uid:string){const {access,record}=await accessFor(uid),end=new Date(),start=new Date();start.setDate(start.getDate()-90);const a=start.toISOString().slice(0,10),b=end.toISOString().slice(0,10),nextDay=new Date(end);nextDay.setUTCDate(nextDay.getUTCDate()+1);const bExclusive=nextDay.toISOString().slice(0,10);const activityScope='https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',metricsScope='https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',sleepScope='https://www.googleapis.com/auth/googlehealth.sleep.readonly';const specs:any[]=[['steps','steps.interval.civil_start_time >= "'+a+'" AND steps.interval.civil_start_time < "'+bExclusive+'"',1000,activityScope],['distance','distance.interval.civil_start_time >= "'+a+'" AND distance.interval.civil_start_time < "'+bExclusive+'"',1000,activityScope],['weight','weight.sample_time.civil_time >= "'+a+'" AND weight.sample_time.civil_time < "'+bExclusive+'"',1000,metricsScope],['daily-resting-heart-rate','daily_resting_heart_rate.date >= "'+a+'" AND daily_resting_heart_rate.date < "'+bExclusive+'"',1000,metricsScope],['sleep','sleep.interval.civil_end_time >= "'+a+'" AND sleep.interval.civil_end_time < "'+bExclusive+'"',25,sleepScope],['exercise','exercise.interval.civil_start_time >= "'+a+'" AND exercise.interval.civil_start_time < "'+bExclusive+'"',25,activityScope]];const granted=new Set(String(record?.scopes||'').split(/\s+/).filter(Boolean));const active=specs.filter(x=>granted.has(x[3])),unavailable=specs.filter(x=>!granted.has(x[3])).map(x=>x[0]);if(!active.length)throw Error('No Google Health data scopes are currently granted. Reconnect and allow at least one read-only data permission.');const lists=await Promise.all(active.map(x=>list(access,x[0],x[1],x[2],['steps','distance','exercise','sleep','daily-resting-heart-rate'].includes(x[0]))));const daily:Record<string,any>={},activities:any[]=[];active.forEach((sp,i)=>{const part=normalize(sp[0],lists[i]);for(const [day,values] of Object.entries(part.daily)){daily[day]??={};for(const [field,value] of Object.entries(values as any)){if(field==='steps'||field==='distanceMeters')daily[day][field]=(daily[day][field]||0)+(value as number);else daily[day][field]=value}}activities.push(...part.activities)});await save(uid,{last_sync_at:new Date().toISOString(),last_sync_from:a,last_sync_to:b});return{daily,activities:activities.slice(0,500),syncedAt:new Date().toISOString(),from:a,to:b,availableTypes:active.map(x=>x[0]),unavailableTypes:unavailable}}
-async function callback(req:Request){const u=new URL(req.url),code=u.searchParams.get('code'),state=u.searchParams.get('state'),front=required('GOOGLE_HEALTH_FRONTEND_URL');if(u.searchParams.get('error'))return Response.redirect(front+'?googleHealth=denied#fitness',303);try{if(!code||!state)throw Error('Google authorization response incomplete');const st=await verifyState(state),t=await tokenRequest(new URLSearchParams({code,client_id:required('GOOGLE_HEALTH_CLIENT_ID'),client_secret:required('GOOGLE_HEALTH_CLIENT_SECRET'),redirect_uri:required('GOOGLE_HEALTH_REDIRECT_URI'),grant_type:'authorization_code'}));if(!t.refresh_token)throw Error('No refresh token returned. Revoke the prior grant in Google Account permissions and reconnect.');const identity=await api(t.access_token,'users/me/identity');const e=await encrypt({access_token:t.access_token,refresh_token:t.refresh_token,expires_at:Date.now()+Number(t.expires_in||3600)*1000});await save(st.sub,{token_iv:e.iv,token_ciphertext:e.ciphertext,google_user_id:identity.googleUserId||identity.google_user_id||null,health_user_id:identity.healthUserId||identity.health_user_id||null,scopes:t.scope||( ['https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly','https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly','https://www.googleapis.com/auth/googlehealth.sleep.readonly'].join(' ') ),connected_at:new Date().toISOString(),last_error:null});return Response.redirect(front+'?googleHealth=connected#fitness',303)}catch(err){return Response.redirect(front+'?googleHealth=error&message='+encodeURIComponent(err instanceof Error?err.message:'Connection failed')+'#fitness',303)}}
-Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response('ok',{headers:cors});const u=new URL(req.url);if(req.method==='GET'&&(u.searchParams.has('code')||u.searchParams.has('error')))return callback(req);try{if(req.method!=='POST')return json({error:'Method not allowed'},405);const uid=await user(req),body=await req.json().catch(()=>({}));if(body.action==='start'){const state=await stateFor(uid),auth=new URL('https://accounts.google.com/o/oauth2/v2/auth');auth.searchParams.set('client_id',required('GOOGLE_HEALTH_CLIENT_ID'));auth.searchParams.set('redirect_uri',required('GOOGLE_HEALTH_REDIRECT_URI'));auth.searchParams.set('response_type','code');auth.searchParams.set('access_type','offline');auth.searchParams.set('include_granted_scopes','true');auth.searchParams.set('scope',['https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly','https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly','https://www.googleapis.com/auth/googlehealth.sleep.readonly'].join(' '));auth.searchParams.set('state',state);auth.searchParams.set('prompt','consent');return json({authorizationUrl:auth.toString()})}if(body.action==='status'){const r=await row(uid);return json({connected:Boolean(r?.token_ciphertext),connectedAt:r?.connected_at||null,lastSyncAt:r?.last_sync_at||null,lastSyncFrom:r?.last_sync_from||null,lastSyncTo:r?.last_sync_to||null,scopes:r?.scopes||''})}if(body.action==='sync')return json(await sync(uid));if(body.action==='disconnect'){const current=await row(uid);if(current?.token_iv&&current?.token_ciphertext){try{const stored=await decrypt(current.token_iv,current.token_ciphertext);if(stored.refresh_token)await fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(stored.refresh_token),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'}})}catch{}}await db('purgatory_google_health_connections?user_id=eq.'+encodeURIComponent(uid),{method:'DELETE'});return json({disconnected:true})}return json({error:'Unknown action'},400)}catch(err){return json({error:err instanceof Error?err.message:'Unexpected error'},400)}})
+const API = 'https://health.googleapis.com/v4'
+const FRONTEND_ORIGIN = Deno.env.get('FRONTEND_ORIGIN') || 'https://rvsbais21-git.github.io'
+const cors = {
+  'Access-Control-Allow-Origin': FRONTEND_ORIGIN,
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Vary': 'Origin',
+}
+const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
+  status,
+  headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+})
+const required = (name: string) => {
+  const value = Deno.env.get(name)
+  if (!value) throw new Error('Server configuration is incomplete: ' + name)
+  return value
+}
+const te = new TextEncoder()
+const td = new TextDecoder()
+const b64 = (value: Uint8Array) => btoa(String.fromCharCode(...value)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+const un64 = (value: string) => Uint8Array.from(
+  atob(value.replaceAll('-', '+').replaceAll('_', '/') + '='.repeat((4 - value.length % 4) % 4)),
+  char => char.charCodeAt(0),
+)
+const base = () => required('SUPABASE_URL').replace(/\/$/, '')
+const service = () => required('SUPABASE_SERVICE_ROLE_KEY')
+
+async function database(path: string, init: RequestInit = {}) {
+  const response = await fetch(base() + '/rest/v1/' + path, {
+    ...init,
+    headers: {
+      apikey: service(),
+      Authorization: 'Bearer ' + service(),
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+      ...(init.headers || {}),
+    },
+  })
+  const body = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(body?.message || 'Database operation failed (' + response.status + ')')
+  return body
+}
+
+async function authenticatedUser(request: Request) {
+  const bearer = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
+  if (!bearer) throw new Error('Sign in to PURGATORY first.')
+  const response = await fetch(base() + '/auth/v1/user', {
+    headers: { apikey: required('SUPABASE_ANON_KEY'), Authorization: 'Bearer ' + bearer },
+  })
+  if (!response.ok) throw new Error('PURGATORY session expired. Sign in again.')
+  const user = await response.json()
+  if (typeof user.id !== 'string') throw new Error('PURGATORY user identity is missing.')
+  return user.id as string
+}
+
+async function encryptionKey() {
+  const material = await crypto.subtle.digest('SHA-256', te.encode(required('GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY')))
+  return crypto.subtle.importKey('raw', material, 'AES-GCM', false, ['encrypt', 'decrypt'])
+}
+async function encrypt(value: unknown) {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await encryptionKey(), te.encode(JSON.stringify(value)))
+  return { iv: b64(iv), ciphertext: b64(new Uint8Array(cipher)) }
+}
+async function decrypt(iv: string, ciphertext: string) {
+  const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(iv) }, await encryptionKey(), un64(ciphertext))
+  return JSON.parse(td.decode(clear))
+}
+
+async function connectionFor(userId: string) {
+  const rows = await database('purgatory_google_health_connections?user_id=eq.' + encodeURIComponent(userId) + '&select=*')
+  return rows?.[0] || null
+}
+async function saveConnection(userId: string, values: Record<string, unknown>) {
+  const existing = await connectionFor(userId)
+  if (existing) {
+    return database('purgatory_google_health_connections?user_id=eq.' + encodeURIComponent(userId), {
+      method: 'PATCH',
+      body: JSON.stringify({ ...values, updated_at: new Date().toISOString() }),
+    })
+  }
+  return database('purgatory_google_health_connections', {
+    method: 'POST',
+    body: JSON.stringify({ user_id: userId, ...values }),
+  })
+}
+async function healthDataFor(userId: string) {
+  const rows = await database('purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId) + '&select=*')
+  const row = rows?.[0]
+  if (!row?.data_iv || !row?.data_ciphertext) return null
+  return await decrypt(row.data_iv, row.data_ciphertext)
+}
+async function storeHealthData(userId: string, value: Record<string, unknown>) {
+  const serialized = JSON.stringify(value)
+  if (serialized.length > 2_000_000) throw new Error('Imported health data exceeds the 2 MB storage limit. Delete older imported data or sync a smaller range.')
+  const encrypted = await encrypt(value)
+  const result = await database('purgatory_google_health_data?on_conflict=user_id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify({
+      user_id: userId,
+      data_iv: encrypted.iv,
+      data_ciphertext: encrypted.ciphertext,
+      synced_at: value.syncedAt || new Date().toISOString(),
+      date_from: value.range?.from || null,
+      date_to: value.range?.to || null,
+      updated_at: new Date().toISOString(),
+    }),
+  })
+  if (!result?.length) throw new Error('Encrypted health data could not be saved.')
+}
+async function deleteHealthData(userId: string) {
+  await database('purgatory_google_health_data?user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' })
+}
+
+async function hmac(value: string) {
+  const key = await crypto.subtle.importKey('raw', te.encode(required('GOOGLE_HEALTH_STATE_SECRET')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  return b64(new Uint8Array(await crypto.subtle.sign('HMAC', key, te.encode(value))))
+}
+async function newOAuthState(userId: string) {
+  const payload = b64(te.encode(JSON.stringify({ sub: userId, iat: Date.now(), nonce: crypto.randomUUID() })))
+  const state = payload + '.' + await hmac(payload)
+  const decoded = JSON.parse(td.decode(un64(payload)))
+  const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString()
+  await database('purgatory_google_health_oauth_states', {
+    method: 'POST',
+    body: JSON.stringify({ nonce: decoded.nonce, user_id: userId, expires_at: expiresAt }),
+  })
+  return state
+}
+async function consumeOAuthState(value: string) {
+  const parts = value.split('.')
+  if (parts.length !== 2 || parts[0].length > 2048) throw new Error('Invalid Google authorization state.')
+  if (await hmac(parts[0]) !== parts[1]) throw new Error('Google authorization state signature is invalid.')
+  let payload: any
+  try { payload = JSON.parse(td.decode(un64(parts[0]))) } catch { throw new Error('Google authorization state is malformed.') }
+  if (typeof payload.sub !== 'string' || typeof payload.nonce !== 'string' || !Number.isFinite(payload.iat)) {
+    throw new Error('Google authorization state is malformed.')
+  }
+  if (Date.now() - payload.iat > 10 * 60_000 || payload.iat > Date.now() + 60_000) {
+    throw new Error('Google authorization expired. Start the connection again.')
+  }
+  const now = new Date().toISOString()
+  const rows = await database(
+    'purgatory_google_health_oauth_states?nonce=eq.' + encodeURIComponent(payload.nonce)
+    + '&user_id=eq.' + encodeURIComponent(payload.sub)
+    + '&used_at=is.null&expires_at=gt.' + encodeURIComponent(now),
+    { method: 'PATCH', body: JSON.stringify({ used_at: now }) },
+  )
+  if (!Array.isArray(rows) || rows.length !== 1) throw new Error('Google authorization state was already used or has expired.')
+  return payload.sub as string
+}
+
+async function tokenRequest(parameters: URLSearchParams) {
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: parameters,
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(body.error_description || body.error || 'Google token exchange failed.')
+  return body
+}
+function isAccountNotLinked(error: any) {
+  return error?.status === 'ACCOUNT_NOT_LINKED'
+    || error?.details?.some?.((detail: any) => detail?.reason === 'ACCOUNT_NOT_LINKED')
+}
+async function googleApi(accessToken: string, path: string) {
+  const response = await fetch(API + '/' + path, {
+    headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    if (isAccountNotLinked(body?.error)) {
+      throw new Error('Your Google Account is not linked to a Google Health profile. Open the Google Health mobile app, finish account setup, and reconnect.')
+    }
+    if (response.status === 401) throw new Error('Google authorization expired. Reconnect Google Health.')
+    throw new Error(body?.error?.message || 'Google Health API request failed (' + response.status + ').')
+  }
+  return body
+}
+async function accessFor(userId: string) {
+  const row = await connectionFor(userId)
+  if (!row?.token_iv || !row?.token_ciphertext) throw new Error('Google Health is not connected.')
+  if (row.last_error === 'invalid_grant') throw new Error('Google authorization was revoked or expired. Reconnect Google Health.')
+  const tokens = await decrypt(row.token_iv, row.token_ciphertext)
+  if (tokens.expires_at > Date.now() + 90_000) return { access: tokens.access_token, record: row }
+  if (!tokens.refresh_token) throw new Error('Google authorization has no refresh token. Reconnect Google Health.')
+  let refreshed: any
+  try {
+    refreshed = await tokenRequest(new URLSearchParams({
+      client_id: required('GOOGLE_HEALTH_CLIENT_ID'),
+      client_secret: required('GOOGLE_HEALTH_CLIENT_SECRET'),
+      refresh_token: tokens.refresh_token,
+      grant_type: 'refresh_token',
+    }))
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Token refresh failed.'
+    if (message.includes('invalid_grant')) await saveConnection(userId, { last_error: 'invalid_grant' })
+    throw new Error(message.includes('invalid_grant') ? 'Google authorization was revoked or expired. Reconnect Google Health.' : message)
+  }
+  const nextTokens = {
+    ...tokens,
+    access_token: refreshed.access_token,
+    refresh_token: refreshed.refresh_token || tokens.refresh_token,
+    expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000,
+  }
+  const encrypted = await encrypt(nextTokens)
+  const scopes = refreshed.scope || row.scopes
+  await saveConnection(userId, { token_iv: encrypted.iv, token_ciphertext: encrypted.ciphertext, scopes, last_error: null })
+  return { access: nextTokens.access_token, record: { ...row, scopes } }
+}
+
+const numberOrNull = (value: unknown) => {
+  if (value === null || value === undefined || value === '') return null
+  const result = Number(value)
+  return Number.isFinite(result) ? result : null
+}
+const civilDate = (value: any) => value?.year
+  ? String(value.year).padStart(4, '0') + '-' + String(value.month).padStart(2, '0') + '-' + String(value.day).padStart(2, '0')
+  : ''
+const dateFromCivil = (value: any) => civilDate(value?.date)
+const durationSeconds = (value: unknown) => {
+  if (typeof value !== 'string') return null
+  const match = value.match(/^([0-9]+(?:\.[0-9]+)?)s$/)
+  return match ? Number(match[1]) : null
+}
+function normalizeDataPoints(type: string, points: any[]) {
+  const daily: Record<string, any> = {}
+  const activities: any[] = []
+  const ordered = type === 'weight'
+    ? [...points].sort((left, right) => Date.parse(left.weight?.sampleTime?.physicalTime || '') - Date.parse(right.weight?.sampleTime?.physicalTime || ''))
+    : points
+  for (const point of ordered) {
+    const value = point[type.replaceAll('-', '')] || point[type] || {}
+    const interval = value.interval || {}
+    const sampleTime = value.sampleTime || {}
+    const day = type === 'sleep'
+      ? dateFromCivil(interval.civilEndTime)
+      : type === 'weight'
+        ? dateFromCivil(sampleTime.civilTime)
+        : type === 'daily-resting-heart-rate'
+          ? civilDate(value.date)
+          : dateFromCivil(interval.civilStartTime) || dateFromCivil(sampleTime.civilTime)
+    if (type === 'exercise') {
+      const startTime = interval.startTime || null
+      const endTime = interval.endTime || null
+      const activeSeconds = durationSeconds(value.activeDuration)
+      activities.push({
+        id: point.dataPointName || point.name || 'exercise:' + String(startTime || '') + ':' + String(endTime || ''),
+        date: day,
+        startTime,
+        endTime,
+        durationMinutes: activeSeconds !== null
+          ? activeSeconds / 60
+          : startTime && endTime ? Math.max(0, (Date.parse(endTime) - Date.parse(startTime)) / 60_000) : null,
+        exerciseType: value.exerciseType || 'unknown',
+        displayName: value.displayName || null,
+        distanceMeters: numberOrNull(value.metricsSummary?.distanceMillimeters) === null
+          ? null : Number(value.metricsSummary.distanceMillimeters) / 1000,
+        calories: numberOrNull(value.metricsSummary?.caloriesKcal),
+        source: 'google-health',
+      })
+      continue
+    }
+    if (!day) continue
+    daily[day] ??= {}
+    let field = ''
+    let metric: number | null = null
+    let aggregation: 'sum' | 'last' = 'last'
+    if (type === 'steps') {
+      field = 'steps'
+      metric = numberOrNull(value.count)
+      aggregation = 'sum'
+    } else if (type === 'distance') {
+      field = 'distanceMeters'
+      const millimeters = numberOrNull(value.millimeters)
+      metric = millimeters === null ? null : millimeters / 1000
+      aggregation = 'sum'
+    } else if (type === 'weight') {
+      field = 'weightKg'
+      const grams = numberOrNull(value.weightGrams)
+      metric = grams === null ? null : grams / 1000
+    } else if (type === 'daily-resting-heart-rate') {
+      field = 'restingHeartRate'
+      metric = numberOrNull(value.beatsPerMinute)
+    } else if (type === 'sleep') {
+      field = 'sleepMinutes'
+      metric = numberOrNull(value.summary?.minutesAsleep)
+      aggregation = 'sum'
+    }
+    if (field && metric !== null) daily[day][field] = aggregation === 'sum'
+      ? (daily[day][field] || 0) + metric
+      : metric
+  }
+  return { daily, activities }
+}
+function civilToday(timeZone: string) {
+  let parts: Intl.DateTimeFormatPart[]
+  try {
+    parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+  } catch {
+    throw new Error('The browser supplied an invalid timezone. Refresh and reconnect.')
+  }
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
+  return values.year + '-' + values.month + '-' + values.day
+}
+function addCivilDays(date: string, delta: number) {
+  const [year, month, day] = date.split('-').map(Number)
+  const value = new Date(Date.UTC(year, month - 1, day + delta))
+  return value.toISOString().slice(0, 10)
+}
+async function listDataPoints(access: string, type: string, filter: string, pageSize: number, reconcile = false) {
+  const records: any[] = []
+  let pageToken = ''
+  for (let page = 0; page < 100; page++) {
+    const parameters = new URLSearchParams({ filter, pageSize: String(pageSize) })
+    if (pageToken) parameters.set('pageToken', pageToken)
+    const resource = 'users/me/dataTypes/' + type + '/dataPoints' + (reconcile ? ':reconcile' : '')
+    const response = await googleApi(access, resource + '?' + parameters)
+    records.push(...(response.dataPoints || []))
+    pageToken = response.nextPageToken || ''
+    if (!pageToken) return records
+  }
+  throw new Error('Google returned more than 100 pages for ' + type + '. No partial import was saved; narrow the sync range and retry.')
+}
+function mergeSyncWindow(existing: any, fresh: any, start: string, end: string, activeTypes: string[]) {
+  const daily: Record<string, any> = { ...(existing?.daily || {}) }
+  const fields: Record<string, string[]> = {
+    steps: ['steps'],
+    distance: ['distanceMeters'],
+    weight: ['weightKg'],
+    'daily-resting-heart-rate': ['restingHeartRate'],
+    sleep: ['sleepMinutes'],
+  }
+  for (const date of Object.keys(daily)) {
+    if (date < start || date > end) continue
+    for (const type of activeTypes) for (const field of fields[type] || []) delete daily[date][field]
+    if (!Object.keys(daily[date]).length) delete daily[date]
+  }
+  for (const [date, values] of Object.entries(fresh.daily || {})) daily[date] = { ...(daily[date] || {}), ...(values as any) }
+  let activities = Array.isArray(existing?.activities) ? existing.activities.slice() : []
+  if (activeTypes.includes('exercise')) activities = activities.filter(item => !(item.date >= start && item.date <= end))
+  const byId = new Map<string, any>()
+  for (const item of [...activities, ...(fresh.activities || [])]) {
+    const id = String(item.id || JSON.stringify(item))
+    byId.set(id, item)
+  }
+  activities = [...byId.values()].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+  if (activities.length > 5000) throw new Error('This account has more than 5,000 exercise sessions in the retained history. Delete older imported data before syncing again.')
+  return { daily, activities, syncedAt: new Date().toISOString(), range: { from: start, to: end } }
+}
+async function syncHealthData(userId: string, timeZone: string) {
+  const { access, record } = await accessFor(userId)
+  const end = civilToday(timeZone)
+  const start = addCivilDays(end, -89)
+  const endExclusive = addCivilDays(end, 1)
+  const activityScope = 'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly'
+  const metricsScope = 'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly'
+  const sleepScope = 'https://www.googleapis.com/auth/googlehealth.sleep.readonly'
+  const specs: Array<[string, string, number, string, boolean]> = [
+    ['steps', 'steps.interval.civil_start_time >= "' + start + '" AND steps.interval.civil_start_time < "' + endExclusive + '"', 1000, activityScope, true],
+    ['distance', 'distance.interval.civil_start_time >= "' + start + '" AND distance.interval.civil_start_time < "' + endExclusive + '"', 1000, activityScope, true],
+    ['weight', 'weight.sample_time.civil_time >= "' + start + '" AND weight.sample_time.civil_time < "' + endExclusive + '"', 1000, metricsScope, false],
+    ['daily-resting-heart-rate', 'daily_resting_heart_rate.date >= "' + start + '" AND daily_resting_heart_rate.date < "' + endExclusive + '"', 1000, metricsScope, true],
+    ['sleep', 'sleep.interval.civil_end_time >= "' + start + '" AND sleep.interval.civil_end_time < "' + endExclusive + '"', 25, sleepScope, true],
+    ['exercise', 'exercise.interval.civil_start_time >= "' + start + '" AND exercise.interval.civil_start_time < "' + endExclusive + '"', 25, activityScope, true],
+  ]
+  const granted = new Set(String(record?.scopes || '').split(/\s+/).filter(Boolean))
+  const active = specs.filter(spec => granted.has(spec[3]))
+  const unavailableTypes = specs.filter(spec => !granted.has(spec[3])).map(spec => spec[0])
+  if (!active.length) throw new Error('No read-only Google Health data permissions were granted. Reconnect and allow at least one category.')
+  const responses = await Promise.all(active.map(spec => listDataPoints(access, spec[0], spec[1], spec[2], spec[4])))
+  const fresh = { daily: {} as Record<string, any>, activities: [] as any[] }
+  active.forEach((spec, index) => {
+    const normalized = normalizeDataPoints(spec[0], responses[index])
+    for (const [date, values] of Object.entries(normalized.daily)) {
+      fresh.daily[date] ??= {}
+      for (const [field, value] of Object.entries(values)) {
+        if (field === 'steps' || field === 'distanceMeters' || field === 'sleepMinutes') {
+          fresh.daily[date][field] = (fresh.daily[date][field] || 0) + Number(value)
+        } else {
+          fresh.daily[date][field] = value
+        }
+      }
+    }
+    fresh.activities.push(...normalized.activities)
+  })
+  const previous = await healthDataFor(userId)
+  const result = mergeSyncWindow(previous, fresh, start, end, active.map(spec => spec[0]))
+  await storeHealthData(userId, result)
+  return { ...result, from: start, to: end, availableTypes: active.map(spec => spec[0]), unavailableTypes, storage: 'encrypted-server-vault' }
+}
+
+function safeFrontendUrl() {
+  const configured = required('GOOGLE_HEALTH_FRONTEND_URL')
+  const url = new URL(configured)
+  const allowed = new Set(['https://rvsbais21-git.github.io'])
+  if (url.protocol !== 'https:' || !allowed.has(url.origin)) throw new Error('GOOGLE_HEALTH_FRONTEND_URL must use the configured HTTPS GitHub Pages origin.')
+  return url.toString()
+}
+async function oauthCallback(request: Request) {
+  const url = new URL(request.url)
+  const frontend = safeFrontendUrl()
+  if (url.searchParams.has('error')) {
+    return Response.redirect(frontend + '?googleHealth=denied#fitness', 303)
+  }
+  try {
+    const code = url.searchParams.get('code')
+    const state = url.searchParams.get('state')
+    if (!code || !state) throw new Error('Google authorization response is incomplete.')
+    const userId = await consumeOAuthState(state)
+    const tokens = await tokenRequest(new URLSearchParams({
+      code,
+      client_id: required('GOOGLE_HEALTH_CLIENT_ID'),
+      client_secret: required('GOOGLE_HEALTH_CLIENT_SECRET'),
+      redirect_uri: required('GOOGLE_HEALTH_REDIRECT_URI'),
+      grant_type: 'authorization_code',
+    }))
+    if (!tokens.refresh_token) throw new Error('Google did not return a refresh token. Revoke the previous grant in Google Account permissions and reconnect.')
+    const identity = await googleApi(tokens.access_token, 'users/me/identity')
+    if (!identity.healthUserId) throw new Error('Google did not return a linked Google Health user identity.')
+    const encrypted = await encrypt({
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token,
+      expires_at: Date.now() + Number(tokens.expires_in || 3600) * 1000,
+    })
+    await saveConnection(userId, {
+      token_iv: encrypted.iv,
+      token_ciphertext: encrypted.ciphertext,
+      google_user_id: identity.legacyUserId || null,
+      health_user_id: identity.healthUserId,
+      scopes: tokens.scope || '',
+      connected_at: new Date().toISOString(),
+      last_error: null,
+    })
+    return Response.redirect(frontend + '?googleHealth=connected#fitness', 303)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Google connection failed.'
+    const code = message.includes('not linked') ? 'account_not_linked' : 'connection_failed'
+    return Response.redirect(frontend + '?googleHealth=' + code + '#fitness', 303)
+  }
+}
+
+async function disconnectGoogle(userId: string) {
+  const row = await connectionFor(userId)
+  if (!row) return { disconnected: true, alreadyDisconnected: true, retainedImportedData: true }
+  if (row.token_iv && row.token_ciphertext) {
+    let tokens: any
+    try { tokens = await decrypt(row.token_iv, row.token_ciphertext) } catch {
+      throw new Error('Stored Google credentials could not be decrypted. They were retained; resolve the encryption-key configuration before retrying disconnect.')
+    }
+    const revokeToken = tokens.refresh_token || tokens.access_token
+    if (revokeToken) {
+      const response = await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(revokeToken), { method: 'POST' })
+      if (!response.ok) throw new Error('Google did not confirm token revocation (HTTP ' + response.status + '). Credentials were retained so revocation can be retried.')
+    }
+  }
+  await database('purgatory_google_health_connections?user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' })
+  return { disconnected: true, retainedImportedData: true }
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  const url = new URL(request.url)
+  if (request.method === 'GET' && (url.searchParams.has('code') || url.searchParams.has('error'))) return oauthCallback(request)
+  try {
+    if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405)
+    const userId = await authenticatedUser(request)
+    const body = await request.json().catch(() => ({}))
+    if (body.action === 'start') {
+      const state = await newOAuthState(userId)
+      const auth = new URL('https://accounts.google.com/o/oauth2/v2/auth')
+      auth.searchParams.set('client_id', required('GOOGLE_HEALTH_CLIENT_ID'))
+      auth.searchParams.set('redirect_uri', required('GOOGLE_HEALTH_REDIRECT_URI'))
+      auth.searchParams.set('response_type', 'code')
+      auth.searchParams.set('access_type', 'offline')
+      auth.searchParams.set('include_granted_scopes', 'true')
+      auth.searchParams.set('scope', [
+        'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
+        'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+        'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
+      ].join(' '))
+      auth.searchParams.set('state', state)
+      auth.searchParams.set('prompt', 'consent')
+      return json({ authorizationUrl: auth.toString() })
+    }
+    if (body.action === 'status') {
+      const row = await connectionFor(userId)
+      return json({
+        connected: Boolean(row?.token_ciphertext && row.last_error !== 'invalid_grant'),
+        connectedAt: row?.connected_at || null,
+        lastSyncAt: row?.last_sync_at || null,
+        lastSyncFrom: row?.last_sync_from || null,
+        lastSyncTo: row?.last_sync_to || null,
+        scopes: row?.scopes || '',
+        authorizationNeedsReconnect: row?.last_error === 'invalid_grant',
+      })
+    }
+    if (body.action === 'data') {
+      const data = await healthDataFor(userId)
+      return json(data || { daily: {}, activities: [], syncedAt: null, range: null })
+    }
+    if (body.action === 'storeLocalData') {
+      if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) return json({ error: 'Legacy Google Health data is malformed.' }, 400)
+      const data = {
+        daily: body.data.daily && typeof body.data.daily === 'object' ? body.data.daily : {},
+        activities: Array.isArray(body.data.activities) ? body.data.activities : [],
+        syncedAt: body.data.syncedAt || null,
+        range: body.data.range || null,
+        migratedFromLocalStorageAt: new Date().toISOString(),
+      }
+      if (Object.keys(data.daily).length > 4000 || data.activities.length > 5000) return json({ error: 'Legacy Google Health data is too large to migrate safely.' }, 413)
+      const previous = await healthDataFor(userId)
+      const merged = mergeSyncWindow(previous, data, '0000-01-01', '9999-12-31', ['steps', 'distance', 'weight', 'daily-resting-heart-rate', 'sleep', 'exercise'])
+      await storeHealthData(userId, merged)
+      return json({ migrated: true, dailyRecords: Object.keys(data.daily).length, activities: data.activities.length })
+    }
+    if (body.action === 'sync') {
+      const timeZone = typeof body.timeZone === 'string' ? body.timeZone.slice(0, 100) : 'UTC'
+      return json(await syncHealthData(userId, timeZone))
+    }
+    if (body.action === 'deleteData') {
+      await deleteHealthData(userId)
+      return json({ deleted: true })
+    }
+    if (body.action === 'disconnect') return json(await disconnectGoogle(userId))
+    return json({ error: 'Unknown action.' }, 400)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unexpected Google Health error.'
+    return json({ error: message }, 400)
+  }
+})
