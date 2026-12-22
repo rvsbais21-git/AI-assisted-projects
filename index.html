@@ -582,7 +582,7 @@ h1{font:900 clamp(42px,5vw,72px) 'Bebas Neue',Impact,sans-serif;letter-spacing:1
 </div>
 </section>
 <section id="health" class="page hidden"><div class="head"><h2>Training log</h2><span class="pill">HEALTH / RECOVERY</span></div><div class="grid"><div class="card s4"><h2 class="paneltitle">Session details</h2><div class="form"><label>Date<input class="field" id="wDate" type="date"></label><label>Training day<select class="field" id="wDay"><option>Push</option><option>Pull</option><option>Legs</option><option>Upper</option><option>Lower</option><option>Full body</option><option>Cardio</option><option>Rest</option></select></label><label>Note<input class="field" id="wNote" placeholder="Session note"></label></div><button class="btn primary" id="saveWorkout">SAVE SESSION</button></div><div class="card s8"><h2 class="paneltitle">Exercises</h2><div class="tablewrap"><table><thead><tr><th>EXERCISE</th><th>SETS / VALUE (5+5+3)</th><th>MEASURE</th><th>LOAD</th><th>TOTAL</th><th></th></tr></thead><tbody id="exRows"></tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" id="addEx">+ ADD EXERCISE</button><button class="btn" id="newExercise">+ NEW EXERCISE</button></div><div id="exerciseLibraryList" class="row" style="margin-top:10px;gap:6px"></div><p class="note">Select an exercise, enter sets separated by +, choose the measure, and optionally add weight. Examples: 5+5+3 reps · 30+30 seconds · 5 minutes · attendance.</p></div><div class="card s6"><h2 class="paneltitle">Daily health record</h2><div class="form"><label>Water (L)<input class="field" id="water" type="number" step=".1"></label><label>Protein (g)<input class="field" id="protein" type="number"></label><label>Sleep (hours)<input class="field" id="sleep" type="number" step=".1"></label><label>Weight (kg)<input class="field" id="weight" type="number" step=".1"></label><label>Waist (cm)<input class="field" id="waist" type="number" step=".1"></label><label>Screen time (h)<input class="field" id="screen" type="number" step=".1"></label></div><button class="btn primary" id="saveDaily">SAVE DAILY RECORD</button></div><div class="card s6" id="dailyHabitsCard" tabindex="-1"><h2 class="paneltitle">Daily habits</h2><p class="note">Edit your habit list and track today's completion. Changes are saved to your PURGATORY data.</p><div class="form" style="grid-template-columns:minmax(0,1fr) auto;align-items:end;margin-bottom:14px"><label>NEW HABIT<input class="field" id="newHabitName" maxlength="40" placeholder="e.g. Meditation"></label><button class="btn primary" id="addHabit">ADD HABIT</button></div><div id="habits"></div></div><div class="card s12" id="sessionHistoryCard" tabindex="-1"><h2 class="paneltitle">Session history</h2><div id="workHistory"></div></div></div></section>
-<section id="academics" class="page hidden"><div class="head"><h2>Academic campaign</h2><span class="pill">SYLLABUS / EXECUTION</span></div><div class="grid"><div class="card s4"><h2 class="paneltitle">Add subject</h2><div class="form"><label>Subject<input class="field" id="subName"></label><label>Exam date<input class="field" id="subExam" type="date"></label></div><button class="btn primary" id="addSubject">ADD SUBJECT</button><hr style="border-color:var(--line);margin:18px 0"><h2 class="paneltitle">Add subtopic</h2><div class="form"><label>Subject<select class="field" id="topicSubject"></select></label><label>Module name<input class="field" id="topicModule" placeholder="e.g. Linear Algebra"></label><label>Subtopic<input class="field" id="topicName"></label></div><button class="btn" id="addTopic">ADD SUBTOPIC</button></div><div class="card s8" id="syllabusTrackerCard" tabindex="-1"><h2 class="paneltitle">Syllabus tracker</h2><div id="subjects"></div></div><div class="card s12"><h2 class="paneltitle">Exam schedule</h2><p class="note">Assign or update an exam date for any subject. Your nearest upcoming exam appears on Overview.</p><div class="form"><label>Subject<select class="field" id="examSubject"></select></label><label>Exam date<input class="field" id="examDate" type="date"></label><div style="display:flex;align-items:end"><button class="btn primary" id="saveExam">SAVE EXAM DATE</button></div></div><div id="examList"><div class="empty">No exams scheduled.</div></div></div><div class="card s4"><h2 class="paneltitle">Add daily task</h2><div class="form"><label>Task<input class="field" id="taskName"></label><label>Subject<select class="field" id="taskSubject"></select></label><label>Date<input class="field" type="date" id="taskDate"></label><label>Daily goal<select class="field" id="taskLevel"><option value="floor">Floor — minimum target</option><option value="ceiling">Ceiling — stretch target</option></select></label></div><button class="btn primary" id="addTask">ADD TASK</button></div><div class="card s8" id="taskLedgerCard" tabindex="-1"><h2 class="paneltitle">Task ledger</h2><div id="tasks"></div></div><div class="card s12" id="googleCalendarCard"><h2 class="paneltitle">Google Calendar Sync</h2><p class="note">Connect your Google account to create or update all-day events for scheduled revisions. Access tokens remain in memory and are not saved by PURGATORY.</p><label>Google OAuth Client ID<input class="field" id="calendarClientId" type="text" autocomplete="off" placeholder="Paste your Web application client ID"></label><p class="note">Use the OAuth client ID ending in <code>.apps.googleusercontent.com</code>. In Google Cloud, add <code>https://rvsbais21-git.github.io</code> as an authorized JavaScript origin. A Calendar embed URL is not an OAuth client ID.</p><div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" id="connectGoogleCalendar" type="button">CONNECT &amp; SYNC</button><button class="btn" id="syncGoogleCalendar" type="button">SYNC AGAIN</button></div><p class="note" id="calendarSyncStatus" aria-live="polite">Not connected. Add your OAuth Client ID to begin.</p></div><div class="card s12" id="revisionWindowCard"><h2 class="paneltitle">Spaced Revision</h2><p class="note">Mark a module complete to schedule revisions after 1, 7, 14 and 30 days. Revision records are stored in this browser.</p><div id="revisionList"><div class="empty">No modules scheduled for revision yet.</div></div></div><div class="card s12"><h2 class="paneltitle">Resources — Academics</h2><p class="note">Keep lecture PDFs, notes, reference documents, and useful links here. PDFs stay in this browser and can also be copied to your private cloud after you enable cloud sync.</p><div class="form"><label>Resource title<input class="field" id="academicResourceTitle" placeholder="e.g. Physics Module 2 notes"></label><label>PDF file<input class="field" id="academicResourceFile" type="file" accept="application/pdf"></label><label>Or resource link<input class="field" id="academicResourceUrl" type="url" placeholder="https://…"></label></div><div class="row"><button class="btn primary" id="addAcademicResource">ADD RESOURCE</button></div><div id="academicResourceList" style="margin-top:14px"><div class="empty">Loading resources…</div></div></div></div></section>
+<section id="academics" class="page hidden"><div class="head"><h2>Academic campaign</h2><span class="pill">SYLLABUS / EXECUTION</span></div><div class="grid"><div class="card s4"><h2 class="paneltitle">Add subject</h2><div class="form"><label>Subject<input class="field" id="subName"></label><label>Exam date<input class="field" id="subExam" type="date"></label></div><button class="btn primary" id="addSubject">ADD SUBJECT</button><hr style="border-color:var(--line);margin:18px 0"><h2 class="paneltitle">Add subtopic</h2><div class="form"><label>Subject<select class="field" id="topicSubject"></select></label><label>Module name<input class="field" id="topicModule" placeholder="e.g. Linear Algebra"></label><label>Subtopic<input class="field" id="topicName"></label></div><button class="btn" id="addTopic">ADD SUBTOPIC</button></div><div class="card s8" id="syllabusTrackerCard" tabindex="-1"><h2 class="paneltitle">Syllabus tracker</h2><div id="subjects"></div></div><div class="card s12"><h2 class="paneltitle">Exam schedule</h2><p class="note">Assign or update an exam date for any subject. Your nearest upcoming exam appears on Overview.</p><div class="form"><label>Subject<select class="field" id="examSubject"></select></label><label>Exam date<input class="field" id="examDate" type="date"></label><div style="display:flex;align-items:end"><button class="btn primary" id="saveExam">SAVE EXAM DATE</button></div></div><div id="examList"><div class="empty">No exams scheduled.</div></div></div><div class="card s4"><h2 class="paneltitle">Add daily task</h2><div class="form"><label>Task<input class="field" id="taskName"></label><label>Subject<select class="field" id="taskSubject"></select></label><label>Date<input class="field" type="date" id="taskDate"></label><label>Daily goal<select class="field" id="taskLevel"><option value="floor">Floor — minimum target</option><option value="ceiling">Ceiling — stretch target</option></select></label></div><button class="btn primary" id="addTask">ADD TASK</button></div><div class="card s8" id="taskLedgerCard" tabindex="-1"><h2 class="paneltitle">Task ledger</h2><div id="tasks"></div></div><div class="card s12" id="googleCalendarCard"><h2 class="paneltitle">Google Calendar Sync</h2><p class="note">Connect once to securely link your Google Calendar. PURGATORY stores an encrypted refresh token in its private Supabase vault and renews short-lived access tokens on the server. No Google tokens are stored in browser localStorage.</p><div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" id="connectGoogleCalendar" type="button">CONNECT &amp; SYNC</button><button class="btn" id="syncGoogleCalendar" type="button">SYNC AGAIN</button><button class="btn" id="disconnectGoogleCalendar" type="button">DISCONNECT</button></div><p class="note" id="calendarSyncStatus" aria-live="polite">Checking Google Calendar connection…</p></div><div class="card s12" id="revisionWindowCard"><h2 class="paneltitle">Spaced Revision</h2><p class="note">Mark a module complete to schedule revisions after 1, 7, 14 and 30 days. Revision records are stored in this browser.</p><div id="revisionList"><div class="empty">No modules scheduled for revision yet.</div></div></div><div class="card s12"><h2 class="paneltitle">Resources — Academics</h2><p class="note">Keep lecture PDFs, notes, reference documents, and useful links here. PDFs stay in this browser and can also be copied to your private cloud after you enable cloud sync.</p><div class="form"><label>Resource title<input class="field" id="academicResourceTitle" placeholder="e.g. Physics Module 2 notes"></label><label>PDF file<input class="field" id="academicResourceFile" type="file" accept="application/pdf"></label><label>Or resource link<input class="field" id="academicResourceUrl" type="url" placeholder="https://…"></label></div><div class="row"><button class="btn primary" id="addAcademicResource">ADD RESOURCE</button></div><div id="academicResourceList" style="margin-top:14px"><div class="empty">Loading resources…</div></div></div></div></section>
 <section id="dsa" class="page hidden"><div class="head"><h2>Problem-solving ledger</h2><span class="pill">DSA / CONTESTS</span></div><div class="grid"><div class="card s6"><h2 class="paneltitle">Log problem</h2><div class="form"><label>Problem<input class="field" id="pName"></label><label>Topic<input class="field" id="pTopic"></label><label>Platform<input class="field" id="pPlatform"></label><label>Result<select class="field" id="pResult"><option>Solved independently</option><option>Solved with hints</option><option>Editorial / solution</option><option>Attempted</option></select></label><label>Date<input class="field" id="pDate" type="date"></label></div><button class="btn primary" id="addProblem">LOG PROBLEM</button></div><div class="card s6"><h2 class="paneltitle">Log contest</h2><div class="form"><label>Contest<input class="field" id="cName"></label><label>Problems solved<input class="field" id="cSolved" type="number"></label><label>Date<input class="field" id="cDate" type="date"></label></div><button class="btn primary" id="addContest">LOG CONTEST</button></div><div class="card s12"><h2 class="paneltitle">Problem history</h2><div id="problems"></div></div><div class="card s12"><h2 class="paneltitle">Contest history</h2><div id="contests"></div></div><div class="card s12"><h2 class="paneltitle">Resources — DSA</h2><p class="note">Keep topic notes, problem sheets, editorials, and reference links here. Stored only in this browser.</p><div class="form"><label>Resource title<input class="field" id="dsaResourceTitle" placeholder="e.g. Binary search patterns"></label><label>PDF file<input class="field" id="dsaResourceFile" type="file" accept="application/pdf"></label><label>Or resource link<input class="field" id="dsaResourceUrl" type="url" placeholder="https://…"></label></div><div class="row"><button class="btn primary" id="addDsaResource">ADD RESOURCE</button></div><div id="dsaResourceList" style="margin-top:14px"><div class="empty">Loading resources…</div></div></div></div></section>
 <section id="analytics" class="page hidden"><div class="head"><h2>Trend analysis</h2><span class="pill">RECORDED DATA</span></div><div class="grid"><div class="card s6"><h2 class="paneltitle">Training volume</h2><div id="trainingStats"></div></div><div class="card s6"><h2 class="paneltitle">Sleep history</h2><div id="sleepStats"></div></div><div class="card s6"><h2 class="paneltitle">Weight history</h2><div id="weightStats"></div></div><div class="card s6 module-divider-card"><h2 class="paneltitle">Module date divider</h2><p class="note">Split an inclusive date range into equal study periods. Extra days go to the earliest modules.</p><div class="module-divider-controls"><label>START DATE<input class="field" type="date" id="moduleStartDate"></label><label>END DATE<input class="field" type="date" id="moduleEndDate"></label><label>NUMBER OF MODULES<input class="field" type="number" id="moduleCount" min="1" max="100" step="1" placeholder="e.g. 5"></label></div><button class="btn primary" id="divideModules" type="button">DIVIDE DATE RANGE</button><div id="moduleDividerResult" aria-live="polite"><div class="empty">Enter a date range and number of modules to generate a rough schedule.</div></div></div><div class="card s12 academic-progress-card"><h2 class="paneltitle">Syllabus completion</h2><div id="academicStats" class="academic-progress-chart"></div></div></div><div class="card s12 exercise-progress-card"><div class="exercise-progress-heading"><div><h2 class="paneltitle">Exercise progression</h2><p class="note">Weekly best performance from your saved workout sessions.</p></div><div class="exercise-progress-controls"><label>EXERCISE<select class="field" id="progressExercise"></select></label><label>METRIC<select class="field" id="progressMetric"><option value="reps">Reps</option><option value="load">Load</option></select></label></div></div><div id="exerciseProgressChart"><div class="empty">Save workout sessions to start tracking progression.</div></div><p class="note">Each point represents the highest recorded value for that exercise in that calendar week. Hover over a point to view its exact value. For load tracking, use consistent units (for example, kg) in the Health log.</p></div></section>
 <section id="fitness" class="page hidden">
@@ -685,7 +685,7 @@ function renderSubjects(){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)return alert('Enter a valid date in YYYY-MM-DD format.');
   db.moduleCompletions??={};
   db.moduleCompletions[key]={subjectId:subject.id,subjectName:subject.name,module:moduleName,completedAt:date,revisions:[1,7,14,30].map(days=>({days,dueDate:new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10),status:'pending'}))};
-  save();if(calendarAccessToken)syncCalendarEvents(calendarAccessToken);
+  save();if(calendarConnected)syncCalendarEvents();
  });
 }
 function renderRevisions(){
@@ -697,82 +697,93 @@ function renderRevisions(){
   const label=state==='completed'?'COMPLETED':state==='missed'?'OVERDUE':'UPCOMING';
   return '<div class="revision-row"><div><b>REVISION '+(i+1)+' · DAY '+rev.days+'</b><div class="note">'+esc(fmt(rev.dueDate))+' · '+label+'</div></div><button class="btn" data-revision-toggle="'+esc(key)+'|'+i+'">'+(rev.status==='completed'?'UNDO':'MARK DONE')+'</button></div>';
  }).join('')+'</div>').join('');
- host.querySelectorAll('[data-edit-module-date]').forEach(b=>b.onclick=()=>{const r=db.moduleCompletions[b.dataset.editModuleDate];if(!r)return;const date=prompt('Update module completion date (YYYY-MM-DD):',r.completedAt);if(date===null)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)return alert('Enter a valid date in YYYY-MM-DD format.');r.completedAt=date;r.revisions.forEach(rev=>rev.dueDate=new Date(Date.parse(date+'T00:00:00Z')+rev.days*86400000).toISOString().slice(0,10));save();if(calendarAccessToken)syncCalendarEvents(calendarAccessToken)});
+ host.querySelectorAll('[data-edit-module-date]').forEach(b=>b.onclick=()=>{const r=db.moduleCompletions[b.dataset.editModuleDate];if(!r)return;const date=prompt('Update module completion date (YYYY-MM-DD):',r.completedAt);if(date===null)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)return alert('Enter a valid date in YYYY-MM-DD format.');r.completedAt=date;r.revisions.forEach(rev=>rev.dueDate=new Date(Date.parse(date+'T00:00:00Z')+rev.days*86400000).toISOString().slice(0,10));save();if(calendarConnected)syncCalendarEvents()});
  host.querySelectorAll('[data-revision-toggle]').forEach(b=>b.onclick=()=>{const [key,index]=b.dataset.revisionToggle.split('|'),rev=db.moduleCompletions[key]?.revisions[Number(index)];if(!rev)return;rev.status=rev.status==='completed'?'pending':'completed';save()});
 }
-let calendarAccessToken=null,calendarTokenClient=null;
-const calendarClientIdInput=$('calendarClientId');
-const savedGoogleClientId=localStorage.getItem('purgatoryGoogleClientId')||'';
-const savedValueIsUrl=/^https?:\/\//i.test(savedGoogleClientId);
-if(calendarClientIdInput)calendarClientIdInput.value=savedValueIsUrl?'':savedGoogleClientId;
-if(savedValueIsUrl)localStorage.removeItem('purgatoryGoogleClientId');
-function setCalendarStatus(message){const el=$('calendarSyncStatus');if(el)el.textContent=message}
-if(savedValueIsUrl){const message='The saved value was a Calendar embed URL, not an OAuth client ID. Paste your Web application client ID here.';setCalendarStatus(message);const viewStatus=$('calendarViewSetupStatus');if(viewStatus)viewStatus.textContent=message}
-function calendarDatePlusOne(date){return new Date(Date.parse(date+'T00:00:00Z')+86400000).toISOString().slice(0,10)}
-async function syncCalendarEvents(token){
- const revisions=Object.entries(db.moduleCompletions||{}).flatMap(([key,record])=>(record.revisions||[]).map((rev,index)=>({key,record,rev,index})));
- const pendingDeletes=db.pendingCalendarDeletes||[];
- if(!revisions.length&&!pendingDeletes.length){setCalendarStatus('No revision events to sync yet. Mark a module complete first.');return}
- let created=0,updated=0,deleted=0,failed=0;
- for(const eventId of [...pendingDeletes]){
-  try{
-   const response=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/'+encodeURIComponent(eventId),{method:'DELETE',headers:{Authorization:'Bearer '+token}});
-   if(response.ok||response.status===404||response.status===410){db.pendingCalendarDeletes=db.pendingCalendarDeletes.filter(id=>id!==eventId);deleted++;localStorage.setItem('purgatory-v02',JSON.stringify(db));}
-   else failed++;
-  }catch(error){failed++}
- }
- for(const item of revisions){
-  const {record,rev,index}=item;
-  const event={summary:'PURGATORY · '+record.subjectName+' · '+record.module+' · Revision '+(index+1)+'/4',description:'Spaced revision reminder generated by PURGATORY.\nSubject: '+record.subjectName+'\nModule: '+record.module+'\nRevision interval: +'+rev.days+' days\nMark completion in PURGATORY.',start:{date:rev.dueDate},end:{date:calendarDatePlusOne(rev.dueDate)}};
-  const existingId=rev.calendarEventId; let response;
-  try{
-   const url='https://www.googleapis.com/calendar/v3/calendars/primary/events'+(existingId?'/'+encodeURIComponent(existingId):'');
-   response=await fetch(url,{method:existingId?'PATCH':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(event)});
-   if(existingId&&response.status===404)response=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(event)});
-   if(!response.ok){failed++;continue}
-   const savedEvent=await response.json();if(savedEvent.id)rev.calendarEventId=savedEvent.id;
-   localStorage.setItem('purgatory-v02',JSON.stringify(db));
-   if(existingId)updated++;else created++;
-  }catch(error){failed++}
- }
- localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();
- setCalendarStatus('Sync finished: '+created+' created, '+updated+' updated, '+deleted+' deleted, '+failed+' failed. '+(failed?'Check authorization and try Sync Again.':'Calendar is up to date.'));
-}
+let calendarConnected=false;
 let calendarMonthCursor=new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),1));
-function requestGoogleCalendarAccess(forCalendarView=false){
- const clientId=String($('calendarClientId').value||'').trim();
- if(/^https?:\/\//i.test(clientId)||clientId.includes('/')){
-  const message='That is a Calendar embed URL. Paste the Web application OAuth client ID ending in .apps.googleusercontent.com.';
-  $('calendarClientId').value='';localStorage.removeItem('purgatoryGoogleClientId');setCalendarStatus(message);
-  const viewStatus=$('calendarViewSetupStatus');if(viewStatus)viewStatus.textContent=message;return
- }
- if(!clientId){const message='Add your Google OAuth Client ID under Academics → Google Calendar Sync, then connect.';setCalendarStatus('Enter your Google OAuth Client ID first.');$('calendarViewSetupStatus').textContent=message;return}
- localStorage.setItem('purgatoryGoogleClientId',clientId);
- if(!window.google?.accounts?.oauth2){setCalendarStatus('Google authorization library is still loading. Refresh and try again.');$('calendarViewSetupStatus').textContent='Google sign-in is loading. Refresh and try again.';return}
- calendarTokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',callback:async response=>{
-  if(response.error||!response.access_token){const message='Google authorization failed: '+(response.error_description||response.error||'No access token returned');setCalendarStatus(message);$('calendarViewStatus').textContent=message;return}
-  calendarAccessToken=response.access_token;
-  if(forCalendarView)await loadCalendarMonth(calendarAccessToken);
-  await syncCalendarEvents(calendarAccessToken);
- },error_callback:error=>{const message='Google authorization error: '+(error?.message||error?.type||'Please try again.');setCalendarStatus(message);$('calendarViewSetupStatus').textContent=message}});
- calendarTokenClient.requestAccessToken();
+function setCalendarStatus(message){
+ const sync=$('calendarSyncStatus');if(sync)sync.textContent=message;
+ const overview=$('calendarViewSetupStatus');if(overview)overview.textContent=message;
 }
-$('calendarConnect').onclick=()=>calendarAccessToken?loadCalendarMonth(calendarAccessToken):requestGoogleCalendarAccess(true);
-$('connectGoogleCalendar').onclick=requestGoogleCalendarAccess;
-$('syncGoogleCalendar').onclick=()=>{if(!calendarAccessToken){requestGoogleCalendarAccess();return}syncCalendarEvents(calendarAccessToken)};
+async function googleCalendarRequest(action,extra={}){
+ if(!cloudClient)throw new Error('PURGATORY cloud authentication is not initialised.');
+ const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
+ const access=data.session?.access_token;if(!access)throw new Error('Sign in to PURGATORY under Data → Cloud Synchronisation first.');
+ const response=await fetch(SUPABASE_URL+'/functions/v1/google-calendar',{
+  method:'POST',
+  headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+access},
+  body:JSON.stringify({action,...extra})
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error||'Google Calendar request failed ('+response.status+').');
+ return result;
+}
+async function startGoogleCalendarConnection(){
+ try{
+  setCalendarStatus('Starting secure Google Calendar connection…');
+  const result=await googleCalendarRequest('start');
+  if(!result.authorizationUrl)throw new Error('Google did not return an authorization URL.');
+  window.location.assign(result.authorizationUrl);
+ }catch(error){setCalendarStatus('Could not start Google Calendar connection: '+error.message)}
+}
+async function googleCalendarStatus(){
+ if(!cloudClient)return;
+ try{
+  const result=await googleCalendarRequest('status');
+  calendarConnected=Boolean(result.connected);
+  if(calendarConnected){
+   setCalendarStatus('GOOGLE CALENDAR CONNECTED · encrypted refresh token stored securely.');
+   $('calendarSetup').style.display='none';
+   await loadCalendarMonth();
+  }else{
+   $('calendarSetup').style.display='block';$('calendarView').style.display='none';
+   setCalendarStatus(result.error||'Not connected. Select CONNECT GOOGLE CALENDAR to link your account once.');
+  }
+ }catch(error){
+  calendarConnected=false;$('calendarSetup').style.display='block';$('calendarView').style.display='none';
+  setCalendarStatus('Calendar connection status unavailable: '+error.message);
+ }
+}
+async function syncCalendarEvents(){
+ const revisions=Object.entries(db.moduleCompletions||{}).flatMap(([key,record])=>(record.revisions||[]).map((rev,index)=>({key,index,subjectName:record.subjectName,module:record.module,dueDate:rev.dueDate,days:rev.days,calendarEventId:rev.calendarEventId})));
+ const pendingDeletes=db.pendingCalendarDeletes||[];
+ if(!calendarConnected){setCalendarStatus('Connect Google Calendar before syncing revision reminders.');return}
+ if(!revisions.length&&!pendingDeletes.length){setCalendarStatus('No revision events to sync yet. Mark a module complete first.');return}
+ try{
+  setCalendarStatus('Synchronising revision reminders with Google Calendar…');
+  const result=await googleCalendarRequest('syncRevisions',{revisions,pendingDeletes});
+  for(const item of (result.results||[])){
+   const record=db.moduleCompletions?.[item.key];
+   const revision=record?.revisions?.[Number(item.index)];
+   if(revision)revision.calendarEventId=item.calendarEventId;
+  }
+  if((result.deleted||0)>=pendingDeletes.length)db.pendingCalendarDeletes=[];
+  localStorage.setItem('purgatory-v02',JSON.stringify(db));renderAll();
+  setCalendarStatus('Calendar sync finished: '+(result.created||0)+' created, '+(result.updated||0)+' updated, '+(result.deleted||0)+' deleted, '+(result.failed||0)+' failed.');
+ }catch(error){setCalendarStatus('Calendar sync failed: '+error.message)}
+}
+$('calendarConnect').onclick=()=>calendarConnected?loadCalendarMonth():startGoogleCalendarConnection();
+$('connectGoogleCalendar').onclick=()=>calendarConnected?syncCalendarEvents():startGoogleCalendarConnection();
+$('syncGoogleCalendar').onclick=()=>calendarConnected?syncCalendarEvents():startGoogleCalendarConnection();
+$('disconnectGoogleCalendar').onclick=async()=>{
+ if(!calendarConnected||!confirm('Disconnect Google Calendar from PURGATORY? Existing Google Calendar events will remain in your calendar.'))return;
+ try{
+  await googleCalendarRequest('disconnect');calendarConnected=false;$('calendarSetup').style.display='block';$('calendarView').style.display='none';
+  setCalendarStatus('Google Calendar disconnected.');
+ }catch(error){setCalendarStatus('Could not disconnect Google Calendar: '+error.message)}
+};
 function calendarEscape(value){return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
-async function loadCalendarMonth(token){
+async function loadCalendarMonth(){
  const view=$('calendarView'),setup=$('calendarSetup'),status=$('calendarViewStatus'),grid=$('calendarMonthGrid');
- if(!token){status.textContent='Connect your Google account to load this month’s events.';return}
+ if(!calendarConnected){status.textContent='Connect your Google account to load this month’s events.';setup.style.display='block';view.style.display='none';return}
  setup.style.display='none';view.style.display='block';status.textContent='Loading calendar…';grid.innerHTML='';
  const year=calendarMonthCursor.getUTCFullYear(),month=calendarMonthCursor.getUTCMonth(),start=new Date(Date.UTC(year,month,1)),end=new Date(Date.UTC(year,month+1,1));
  $('calendarMonthLabel').textContent=start.toLocaleDateString(undefined,{month:'long',year:'numeric',timeZone:'UTC'});
  try{
-  const params=new URLSearchParams({timeMin:start.toISOString(),timeMax:end.toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'2500'});
-  const response=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+params,{headers:{Authorization:'Bearer '+token}});
-  if(!response.ok){let detail='';try{detail=(await response.json()).error?.message||''}catch{}throw new Error(detail||'Google Calendar returned '+response.status)}
-  const events=(await response.json()).items||[],byDate={};
-  for(const event of events){const date=(event.start?.date||event.start?.dateTime||'').slice(0,10);if(date)(byDate[date]??=[]).push(event)}
+  const result=await googleCalendarRequest('events',{timeMin:start.toISOString(),timeMax:end.toISOString()});
+  const events=Array.isArray(result.events)?result.events:[],byDate={};
+  for(const event of events){const date=(event.start||'').slice(0,10);if(date)(byDate[date]??=[]).push(event)}
   const offset=(start.getUTCDay()+6)%7,days=new Date(Date.UTC(year,month+1,0)).getUTCDate(),cells=Math.ceil((offset+days)/7)*7,weekdays=['MON','TUE','WED','THU','FRI','SAT','SUN'];
   let markup=weekdays.map(day=>'<div class="calendar-weekday">'+day+'</div>').join('');
   for(let cell=0;cell<cells;cell++){const day=cell-offset+1;if(day<1||day>days){markup+='<div class="calendar-day calendar-day-empty" aria-hidden="true"></div>';continue}
@@ -783,12 +794,18 @@ async function loadCalendarMonth(token){
  }catch(error){status.textContent='Could not load calendar: '+error.message+'. Check Google access and try Refresh.'}
 }
 function initCalendarView(){
- localStorage.removeItem('purgatoryCalendarEmbedUrl');
- const changeMonth=amount=>{calendarMonthCursor=new Date(Date.UTC(calendarMonthCursor.getUTCFullYear(),calendarMonthCursor.getUTCMonth()+amount,1));if(calendarAccessToken)loadCalendarMonth(calendarAccessToken)};
+ const params=new URLSearchParams(window.location.search);
+ const callbackMessage=params.get('calendarMessage');
+ if(callbackMessage)setCalendarStatus(callbackMessage);
+ if(params.has('googleCalendar')||params.has('calendarMessage')){
+  params.delete('googleCalendar');params.delete('calendarMessage');
+  const cleanQuery=params.toString();
+  history.replaceState(null,'',window.location.pathname+(cleanQuery?'?'+cleanQuery:'')+(window.location.hash||'#overview'));
+ }
+ const changeMonth=amount=>{calendarMonthCursor=new Date(Date.UTC(calendarMonthCursor.getUTCFullYear(),calendarMonthCursor.getUTCMonth()+amount,1));if(calendarConnected)loadCalendarMonth()};
  $('calendarPrevMonth').onclick=()=>changeMonth(-1);$('calendarNextMonth').onclick=()=>changeMonth(1);
- $('calendarRefresh').onclick=()=>calendarAccessToken?loadCalendarMonth(calendarAccessToken):requestGoogleCalendarAccess(true);
-}
-$('addTask').onclick=()=>{let n=$('taskName').value.trim();if(!n)return;db.tasks.push({id:crypto.randomUUID(),name:n,subjectId:$('taskSubject').value,date:$('taskDate').value||today,level:$('taskLevel').value==='ceiling'?'ceiling':'floor',done:false});$('taskName').value='';save()};
+ $('calendarRefresh').onclick=()=>calendarConnected?loadCalendarMonth():startGoogleCalendarConnection();
+}$('addTask').onclick=()=>{let n=$('taskName').value.trim();if(!n)return;db.tasks.push({id:crypto.randomUUID(),name:n,subjectId:$('taskSubject').value,date:$('taskDate').value||today,level:$('taskLevel').value==='ceiling'?'ceiling':'floor',done:false});$('taskName').value='';save()};
 let overviewTaskEditingId=null;
 function renderOverviewTaskManager(){
  const todayItems=db.tasks.filter(t=>t.date===today);
@@ -1531,11 +1548,11 @@ async function connectCloud(){
   if(event==='SIGNED_OUT'){
    cloudRecoveryMode=false;cloudUser=null;cloudSyncEnabled=false;cloudSyncPaused=false;
    $('cloudRecoveryForm').style.display='none';$('cloudAuthForm').style.display='grid';$('cloudActions').style.display='none';
-   cloudAuthStatus('NOT CONNECTED');cloudStatus('Cloud sync is not active.');googleHealthView={daily:{},activities:[],syncedAt:null,range:null};googleHealthStatus();
+   cloudAuthStatus('NOT CONNECTED');cloudStatus('Cloud sync is not active.');googleHealthView={daily:{},activities:[],syncedAt:null,range:null};calendarConnected=false;setCalendarStatus('Sign in to PURGATORY cloud sync to restore Google Calendar.');googleHealthStatus();
   }else if(event==='SIGNED_IN'&&session?.user){
    cloudUser=session.user;cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';
    if(cloudRecoveryMode)return;
-   try{await googleHealthStatus();await refreshCloudChoice()}catch(e){cloudStatus('Could not read cloud state: '+e.message)}
+   try{await googleHealthStatus();await googleCalendarStatus();await refreshCloudChoice()}catch(e){cloudStatus('Could not read cloud state: '+e.message)}
   }
  });
  const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
@@ -1547,7 +1564,7 @@ async function connectCloud(){
  }
  if(cloudUser){
   cloudAuthStatus('SIGNED IN · '+cloudUser.email);$('cloudAuthForm').style.display='none';
-  await googleHealthStatus();await refreshCloudChoice();
+  await googleHealthStatus();await googleCalendarStatus();await refreshCloudChoice();
  }else{
   cloudAuthStatus('NOT CONNECTED');cloudStatus('Sign in to connect this browser.');
  }
