@@ -1,0 +1,24 @@
+name: Google Health Edge Function check
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/google-health/**"
+      - ".github/workflows/google-health-check.yml"
+  push:
+    branches:
+      - purgatory-fitness-system
+    paths:
+      - "supabase/functions/google-health/**"
+      - ".github/workflows/google-health-check.yml"
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Google Health Edge Function
+        run: deno check supabase/functions/google-health/index.ts
