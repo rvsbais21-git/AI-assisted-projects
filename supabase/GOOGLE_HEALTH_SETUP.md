@@ -36,6 +36,10 @@ Supabase injects SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY into Edge Functions.
 Example:
 supabase secrets set GOOGLE_HEALTH_CLIENT_ID=... GOOGLE_HEALTH_CLIENT_SECRET=... GOOGLE_HEALTH_REDIRECT_URI=... GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY=... GOOGLE_HEALTH_STATE_SECRET=... GOOGLE_HEALTH_FRONTEND_URL=... FRONTEND_ORIGIN=... SUPABASE_ANON_KEY=...
 
+## Privacy and policy readiness
+
+The app includes a dedicated `privacy.html` notice and an affirmative in-app confirmation immediately before Google OAuth. Review the Google Health API Developer and User Data Policy before enabling access. The policy requires clear disclosure, user deletion controls, encryption of health data at rest and in transit, and limits use to the visible health/fitness feature. The imported health metrics are currently stored in browser `localStorage` and in the user's Supabase state when cloud sync is enabled; PURGATORY does not add separate field-level encryption for those metrics in localStorage. Device-level encryption should be enabled. Because cloud sync transfers health data off-device, Google may require a CASA security assessment before public use. Do not submit this integration for production verification until the storage/security model has been reviewed and brought into compliance.
+
 ## Behavior
 - Connect uses Google OAuth authorization code flow and requests read-only scopes.
 - The callback verifies a signed, short-lived state bound to the authenticated PURGATORY user, exchanges the code, checks users.getIdentity, and stores encrypted tokens in a private table.
