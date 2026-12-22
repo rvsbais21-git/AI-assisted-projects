@@ -1047,7 +1047,18 @@ $('fitAssess').onclick=()=>{
  a.peakRank=[priorPeak,currentRank].filter(Boolean).sort((x,y)=>rankOrder.indexOf(y)-rankOrder.indexOf(x))[0]||null;
  db.fitness.assessments.push(a);save();alert('Assessment saved with scoring method and equipment metadata.');
 };
-$('fitDailySave').onclick=()=>{const d=$('fitDailyDate').value;if(!d)return alert('Choose a date.');const old=db.daily[d]||{};db.daily[d]={...old,protein:$('fitProtein').value===''?old.protein:Number($('fitProtein').value),water:$('fitWater').value===''?old.water:Number($('fitWater').value),sleep:$('fitSleep').value===''?old.sleep:Number($('fitSleep').value),sleepQuality:$('fitSleepQ').value===''?old.sleepQuality:Number($('fitSleepQ').value),energy:$('fitEnergy').value===''?old.energy:Number($('fitEnergy').value),soreness:$('fitSoreness').value===''?old.soreness:Number($('fitSoreness').value)};save();$('fitLinkStatus').textContent='Daily health fields merged without replacing existing measurements.'};
+$('fitDailySave').onclick=()=>{
+ const d=$('fitDailyDate').value;if(!d)return alert('Choose a date.');
+ if(!FitnessCore.isValidPastDate(d,today))return alert('Daily records must use a valid date no later than today.');
+ const definitions=[['protein','fitProtein',0,500],['water','fitWater',0,20],['sleep','fitSleep',0,24],['sleepQuality','fitSleepQ',1,5],['energy','fitEnergy',1,5],['soreness','fitSoreness',1,5]],values={};
+ for(const [field,id,min,max] of definitions){
+  const raw=$(id).value;if(raw==='')continue;
+  const value=Number(raw);if(!Number.isFinite(value)||value<min||value>max)return alert(field+' must be between '+min+' and '+max+'.');
+  values[field]=value;
+ }
+ const old=db.daily[d]||{};db.daily[d]={...old,...values};save();
+ $('fitLinkStatus').textContent='Daily health fields merged without replacing existing measurements.';
+};
 
 async function googleHealthRequest(action,extra={}){
  if(!cloudClient)throw new Error('PURGATORY cloud authentication is not initialised.');
@@ -1143,7 +1154,8 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-fit-mob]')){db
 $('fitMigrate').onclick=fitMigrateLegacy;fitMigrateLegacy();
 $('fitExport').onclick=()=>{
  if(hasLegacyGoogleHealthData())return alert('Google Health records are still in legacy browser storage. Sign in and open Fitness to move them into the encrypted private vault before exporting.');
- const backup=JSON.parse(JSON.stringify(db));if(backup.fitness)delete backup.fitness.googleHealth;
+ const backup=JSON.parse(JSON.stringify({version:2,workouts:db.workouts,daily:db.daily,fitness:db.fitness,exerciseLibrary:db.exerciseLibrary}));
+ if(backup.fitness)delete backup.fitness.googleHealth;
  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='purgatory-fitness-backup-'+today+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
