@@ -22,8 +22,9 @@ create index if not exists purgatory_google_health_last_sync_idx on public.purga
 -- This keeps health records out of browser localStorage and ordinary JSON backups.
 create table if not exists public.purgatory_google_health_data (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  data_iv text not null,
-  data_ciphertext text not null,
+  data_iv text,
+  data_ciphertext text,
+  deleted_at timestamptz,
   synced_at timestamptz,
   date_from date,
   date_to date,
@@ -46,3 +47,22 @@ revoke all on public.purgatory_google_health_oauth_states from anon, authenticat
 grant all on public.purgatory_google_health_oauth_states to service_role;
 create index if not exists purgatory_google_health_oauth_expiry_idx
   on public.purgatory_google_health_oauth_states(expires_at);
+
+-- Upgrade an already-created encrypted data vault without destroying any ciphertext.
+alter table public.purgatory_google_health_data alter column data_iv drop not null;
+alter table public.purgatory_google_health_data alter column data_ciphertext drop not null;
+alter table public.purgatory_google_health_data add column if not exists deleted_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.purgatory_google_health_data'::regclass
+      and conname = 'purgatory_google_health_data_cipher_pair_check'
+  ) then
+    alter table public.purgatory_google_health_data
+      add constraint purgatory_google_health_data_cipher_pair_check
+      check ((data_iv is null and data_ciphertext is null) or (data_iv is not null and data_ciphertext is not null));
+  end if;
+end
+$$;
