@@ -1332,7 +1332,8 @@ async function pauseCloudConflict(message){
 async function pushCloudChanges(){
  if(!cloudSyncEnabled||cloudSyncPaused||!cloudUser||cloudPushInFlight)return;
  cloudPushInFlight=true;
- const snapshot=JSON.parse(JSON.stringify(db));
+ let persistedSnapshot=JSON.parse(JSON.stringify(db));
+ const snapshot=persistedSnapshot;
  cloudStatus('Saving changes to your private cloud…');
  try{
   const result=await saveCloudState(cloudVersion,snapshot);
@@ -1359,7 +1360,7 @@ async function pushCloudChanges(){
    const mergedSnapshot=JSON.parse(JSON.stringify(db));
    const retry=await saveCloudState(cloudVersion,mergedSnapshot);
    if(retry?.saved){
-    cloudVersion=Number(retry.version);await rememberCloudSync(mergedSnapshot);
+    cloudVersion=Number(retry.version);persistedSnapshot=mergedSnapshot;await rememberCloudSync(mergedSnapshot);
     cloudStatus('SYNCED · non-conflicting changes merged · version '+cloudVersion);return;
    }
    await pauseCloudConflict('The cloud changed again while the merged copy was being saved. Nothing was overwritten; refresh and resolve the latest versions.');
@@ -1374,7 +1375,7 @@ async function pushCloudChanges(){
   cloudPushInFlight=false;
   if(cloudSyncEnabled&&!cloudSyncPaused){
    try{
-    const [currentFingerprint,savedFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(snapshot)]);
+    const [currentFingerprint,savedFingerprint]=await Promise.all([cloudFingerprint(db),cloudFingerprint(persistedSnapshot)]);
     if(currentFingerprint!==savedFingerprint)scheduleCloudSync();
    }catch(error){console.error('Could not verify whether local edits remain unsynced:',error)}
   }
@@ -1489,12 +1490,22 @@ async function refreshCloudChoiceInternal(){
  $('cloudDecisionText').textContent=describeData('This browser',localDataSummary())+' '+describeData('Cloud',cloudSummary(remoteData))+' Select the source to initialise this browser. No data has been overwritten.';
  setCloudButtons({local:true,remote:true});
 }
-let cloudRefreshInFlight=false;
+let cloudRefreshInFlight=false,cloudRefreshPending=false;
 async function refreshCloudChoice(){
- if(cloudRefreshInFlight)return;
+ if(cloudRefreshInFlight){cloudRefreshPending=true;return}
  cloudRefreshInFlight=true;
  try{await refreshCloudChoiceInternal()}
- finally{cloudRefreshInFlight=false}
+ finally{
+  cloudRefreshInFlight=false;
+  if(cloudRefreshPending){
+   cloudRefreshPending=false;
+   Promise.resolve().then(()=>refreshCloudChoice()).catch(error=>{
+    cloudSyncPaused=true;cloudSyncEnabled=false;
+    cloudStatus('SYNC PAUSED — a queued cloud refresh failed: '+(error.message||'Review both copies.'));
+    setCloudButtons({resolve:true});
+   });
+  }
+ }
 }
 
 async function connectCloud(){
