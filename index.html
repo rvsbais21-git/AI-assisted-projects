@@ -1519,6 +1519,7 @@ async function refreshCloudChoice(){
 }
 
 async function connectCloud(){
+ try{await scrubGoogleHealthFromSyncMarker()}catch(error){console.error('Legacy Google Health data remains in the previous local sync marker; do not export or share this browser profile until storage is available to clear it.',error)}
  if(!window.supabase?.createClient){cloudStatus('Supabase library did not load. Refresh and try again.');return}
  cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
  cloudClient.auth.onAuthStateChange(async(event,session)=>{
