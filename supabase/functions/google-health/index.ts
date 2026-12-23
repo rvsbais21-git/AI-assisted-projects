@@ -662,13 +662,20 @@ async function oauthCallback(request: Request) {
     const oauth = googleOAuthClient()
     const tokenResponse = await oauth.getToken({ code, codeVerifier: consumed.codeVerifier, redirect_uri: required('GOOGLE_HEALTH_REDIRECT_URI') })
     const tokens = tokenResponse.tokens
-    if (!tokens.refresh_token) throw new Error('Google did not return a refresh token. Revoke the previous grant in Google Account permissions and reconnect.')
-    oauth.setCredentials(tokens)
+    // Google commonly omits refresh_token when an already-authorized user re-consents.
+    // Preserve the encrypted refresh token already on file while applying the new access token/scopes.
+    const previousRow = await connectionFor(userId)
+    const previousTokens = previousRow?.token_iv && previousRow?.token_ciphertext
+      ? await decrypt(previousRow.token_iv, previousRow.token_ciphertext)
+      : null
+    const refreshToken = tokens.refresh_token || previousTokens?.refresh_token
+    if (!refreshToken) throw new Error('Google did not provide a refresh token for this connection. The existing connection was left unchanged.')
+    oauth.setCredentials({ ...tokens, refresh_token: refreshToken })
     const identity = await googleApi(oauth, 'users/me/identity')
     if (!identity.healthUserId) throw new Error('Google did not return a linked Google Health user identity.')
     const encrypted = await encrypt({
       access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token,
+      refresh_token: refreshToken,
       expires_at: Number(tokens.expiry_date) || Date.now() + 3600_000,
     })
     await saveConnection(userId, {
