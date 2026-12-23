@@ -256,9 +256,9 @@ function isAccountNotLinked(error: any) {
   return error?.status === 'ACCOUNT_NOT_LINKED'
     || error?.details?.some?.((detail: any) => detail?.reason === 'ACCOUNT_NOT_LINKED')
 }
-async function googleApi(oauth: OAuth2Client, path: string) {
+async function googleApi(oauth: OAuth2Client, path: string, method = 'GET', data?: unknown) {
   try {
-    const response = await oauth.request<any>({ url: API + '/' + path, method: 'GET', headers: { Accept: 'application/json' } })
+    const response = await oauth.request<any>({ url: API + '/' + path, method, data, headers: { Accept: 'application/json', 'Content-Type': 'application/json' } })
     return response.data
   } catch (error) {
     const response = (error as any)?.response
@@ -270,6 +270,55 @@ async function googleApi(oauth: OAuth2Client, path: string) {
     const status = body?.error?.status || body?.error?.code || response?.status || 'Google Health error'
     throw new Error(String(status) + ': ' + (body?.error?.message || (error instanceof Error ? error.message : 'Google Health API request failed.')))
   }
+}
+async function createOrUpdateGooglePoint(oauth: OAuth2Client, type: string, payload: Record<string, unknown>, existing?: any) {
+  const path = existing?.name
+    ? existing.name.replace(/^https:\/\/health\.googleapis\.com\/v4\//, '')
+    : 'users/me/dataTypes/' + type + '/dataPoints'
+  const result = await googleApi(oauth, path, existing?.name ? 'PATCH' : 'POST', payload)
+  if (result?.done === false) throw new Error('Google accepted the health entry but has not finished processing it. Save again shortly to confirm or update it.')
+  return result?.response || result
+}
+function googleDayBounds(date: string) {
+  return { start: date + 'T00:00:00Z', end: date + 'T23:59:59Z' }
+}
+async function writeDailyToGoogle(userId: string, date: string, record: any) {
+  if (!validCivilDate(date)) throw new Error('Choose a valid daily record date.')
+  const row = await connectionFor(userId)
+  if (!row?.token_ciphertext || row.last_error === 'invalid_grant') return { skipped: true, reason: 'not_connected' }
+  const { oauth } = await accessFor(userId)
+  const granted = new Set(String(row.scopes || '').split(/\s+/).filter(Boolean))
+  const metricsRead = 'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly'
+  const metricsWrite = 'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.writeonly'
+  const nutritionRead = 'https://www.googleapis.com/auth/googlehealth.nutrition.readonly'
+  const nutritionWrite = 'https://www.googleapis.com/auth/googlehealth.nutrition.writeonly'
+  const { start, end } = googleDayBounds(date)
+  const own = (point: any) => point?.dataSource?.application?.googleWebClientId === required('GOOGLE_HEALTH_CLIENT_ID')
+  const outcomes: string[] = []
+  for (const [field, type, scope, readScope, value, payload] of [
+    ['weight', 'weight', metricsWrite, metricsRead, boundedNumber(record?.weight, 0.1, 1000), (kg: number) => ({ weight: { sampleTime: { physicalTime: date + 'T12:00:00Z', utcOffset: '0s' }, weightGrams: kg * 1000 } })],
+    ['water', 'hydration-log', nutritionWrite, nutritionRead, boundedNumber(record?.water, 0, 100), (liters: number) => ({ hydrationLog: { interval: { startTime: date + 'T12:00:00Z', endTime: date + 'T12:00:01Z', startUtcOffset: '0s', endUtcOffset: '0s' }, amountConsumed: { milliliters: liters * 1000, userProvidedUnit: 'LITER' } } })],
+  ] as Array<[string, string, string, string, number | null, (value: number) => Record<string, unknown>]>) {
+    if (value === null || !granted.has(scope)) {
+      if (value !== null && !granted.has(scope)) outcomes.push(field + ': permission missing')
+      continue
+    }
+    if (!granted.has(readScope)) throw new Error('Reconnect Google Health and allow read access to ' + field + ' so PURGATORY can update its own daily entry without creating duplicates.')
+    const filter = type === 'weight'
+      ? 'weight.sample_time.civil_time >= "' + date + '" AND weight.sample_time.civil_time < "' + addCivilDays(date, 1) + '"'
+      : 'hydration_log.interval.civil_start_time >= "' + date + '" AND hydration_log.interval.civil_start_time < "' + addCivilDays(date, 1) + '"'
+    const points = await listDataPoints(oauth, type, filter, 1000)
+    const existing = points.find((point: any) => own(point))
+    const current = type === 'weight' ? Number(existing?.weight?.weightGrams) / 1000 : Number(existing?.hydrationLog?.amountConsumed?.milliliters) / 1000
+    if (existing && Number.isFinite(current) && Math.abs(current - value) < 0.0001) {
+      outcomes.push(field + ': already current')
+      continue
+    }
+    if (existing && !existing.name) throw new Error('Google returned an existing ' + field + ' entry without an update ID. PURGATORY stopped to avoid creating a duplicate.')
+    await createOrUpdateGooglePoint(oauth, type, payload(value), existing)
+    outcomes.push(field + ': sent')
+  }
+  return { sent: outcomes }
 }
 async function accessFor(userId: string, forceRefresh = false) {
   const row = await connectionFor(userId)
@@ -630,6 +679,9 @@ async function oauthCallback(request: Request) {
       scopes: tokens.scope || [
         'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
         'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+        'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.writeonly',
+        'https://www.googleapis.com/auth/googlehealth.nutrition.readonly',
+        'https://www.googleapis.com/auth/googlehealth.nutrition.writeonly',
         'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
       ].join(' '),
       connected_at: new Date().toISOString(),
@@ -686,6 +738,9 @@ Deno.serve(async (request: Request) => {
         scope: [
           'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
           'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+          'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.writeonly',
+          'https://www.googleapis.com/auth/googlehealth.nutrition.readonly',
+          'https://www.googleapis.com/auth/googlehealth.nutrition.writeonly',
           'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
         ],
         state,
@@ -724,6 +779,10 @@ Deno.serve(async (request: Request) => {
     if (body.action === 'data') {
       const data = await healthDataFor(userId)
       return json(data || { daily: {}, activities: [], syncedAt: null, range: null })
+    }
+    if (body.action === 'writeDaily') {
+      if (!body.record || typeof body.record !== 'object' || Array.isArray(body.record)) return json({ error: 'Daily record is malformed.' }, 400)
+      return json(await writeDailyToGoogle(userId, body.date, body.record))
     }
     if (body.action === 'storeLocalData') {
       if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) return json({ error: 'Legacy Google Health data is malformed.' }, 400)
